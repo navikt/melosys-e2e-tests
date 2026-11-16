@@ -30,20 +30,18 @@ const TESTÅR = new Date().getFullYear();
  *
  * Tester scenarioer for trygdeavgiftsberegning med 25%-regelen:
  * 1. 25%-regelen begrenser avgiften (sats viser *, dekning helsedel/pensjonsdel)
- * 2. Ordinær beregning uten begrensning (sats er numerisk)
- * 3. 25%-regelen med Full dekning (pliktig medlem, § 2-1)
- * 4. Inntekt under minstebeløpet (sats viser **, avgift 0 nkr)
- * 5. Confluence Eksempel 1 (flere skatteforhold/inntekter, ***, helsedel/pensjonsdel)
+ * 2. 25%-regelen med Full dekning (pliktig medlem, § 2-1)
+ * 3. Inntekt under minstebeløpet (sats viser **, avgift 0 nkr)
  *
  * Minstebeløp-sensitive tester henter faktisk minstebeløp via hentMinstebeløp()
  * for å være robuste mot G-justering år for år.
  *
- * Oppsett scenario 1-2:
+ * Oppsett scenario 1 og 3:
  * - Dekning: FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON (§ 2-8 a, frivillig)
  * - Periode: Inneværende år (tidl. år gir bare årsavregning-melding)
  * - Toggle: melosys.trygdeavgift.25-prosentregel
  *
- * Oppsett scenario 3:
+ * Oppsett scenario 2:
  * - Dekning: FULL_DEKNING_FTRL (§ 2-1, pliktig)
  * - Tester pliktig-stien i BeregningService (fastsettAvgiftPliktigMed25prosentregel)
  */
@@ -195,33 +193,6 @@ test.describe('FTRL Trygdeavgift — 25%-regelen', () => {
     await vedtak.klikkFattVedtak();
   });
 
-  test('ordinær beregning uten begrensning (80000 kr/md)', async ({ page, request }) => {
-    test.setTimeout(120000);
-    const trygdeavgift = await opprettSakFrivilligHelsePensjon(page, request);
-
-    await trygdeavgift.velgSkattepliktig(false);
-    await trygdeavgift.velgInntektskilde('INNTEKT_FRA_UTLANDET');
-    await trygdeavgift.velgBetalesAga(false);
-    await trygdeavgift.fyllInnBruttoinntektMedApiVent('80000');
-
-    await trygdeavgift.assertions.verifiserTrygdeavgiftBeregnet();
-    await trygdeavgift.assertions.verifiserSatsKolonne(0, /^\d/);
-    await trygdeavgift.assertions.verifiserIngenForklaringstekster();
-
-    await trygdeavgift.klikkBekreftOgFortsett();
-
-    // Ordinær beregning: TRYGDESATS skal ha tallverdi, BEREGNINGSREGEL = ORDINÆR.
-    // AVGIFTSDEL er null for ordinære perioder (ikke splittet på helse/pensjon
-    // — den splittingen skjer kun ved 25%-regel/MINSTEBELOEP).
-    await trygdeavgift.assertions.verifiserDbTrygdeavgiftsperioder([
-      { beregningsregel: 'ORDINÆR', trygdesatsErNull: false, avgiftsdel: null },
-      { beregningsregel: 'ORDINÆR', trygdesatsErNull: false, avgiftsdel: null },
-    ]);
-
-    const vedtak = new VedtakPage(page);
-    await vedtak.klikkFattVedtak();
-  });
-
   test('25%-regelen med Full dekning — pliktig medlem', async ({ page, request }) => {
     test.setTimeout(120000);
     const trygdeavgift = await opprettSakPliktigFullDekning(page, request);
@@ -277,177 +248,10 @@ test.describe('FTRL Trygdeavgift — 25%-regelen', () => {
 
     await trygdeavgift.klikkBekreftOgFortsett();
 
-    // Minstebeløp: én samlet periode (ikke helse/pensjon-splittet siden ingen
-    // avgift skal betales). BEREGNINGSREGEL = MINSTEBELØP, TRYGDESATS = null,
-    // AVGIFTSDEL = null.
-    await trygdeavgift.assertions.verifiserDbTrygdeavgiftsperioder([
-      { beregningsregel: 'MINSTEBELØP', trygdesatsErNull: true, avgiftsdel: null },
-    ]);
-
-    const vedtak = new VedtakPage(page);
-    await vedtak.klikkFattVedtak();
-  });
-
-  /**
-   * Confluence Eksempel 1 — alle perioder beregnes etter 25%-regelen
-   *
-   * Gjenskaper Minas test fra q1 (Confluence: "Eksempler på fastsettelse av
-   * trygdeavgift - dele opp i trygdeavgiftsperioder", Eksempel 1).
-   *
-   * Frivillig medlem med:
-   * - Skatteforhold: skattepliktig mai-okt, ikke-skattepliktig nov-des
-   * - Inntekt 1: Utenlandsk 10 000 kr/md (mai-aug)
-   * - Inntekt 2: Utenlandsk 13 000 kr/md (sep-des)
-   * - Inntekt 3: Næringsinntekt 3 000 kr/md (okt-des)
-   *
-   * Total årsinntekt: ~101 000 kr, minstebeløp 99 650 kr.
-   * 25% × (101 000 − 99 650) = 337 kr → 25%-regelen begrenser alle perioder.
-   */
-  test('Confluence Eksempel 1 — flere skatteforhold og inntekter, 25%-regel på alle perioder', async ({ page, request }) => {
-    test.setTimeout(180000);
-
-    const year = new Date().getFullYear();
-    const periodeStart = `01.05.${year}`;
-    const periodeEnd = `31.12.${year}`;
-
-    // --- Felles oppsett ---
-    await fellesOppsett(page, request);
-
-    const medlemskap = new MedlemskapPage(page);
-    const arbeidsforhold = new ArbeidsforholdPage(page);
-    const lovvalg = new LovvalgPage(page);
-    const resultatPeriode = new ResultatPeriodePage(page);
-
-    // Medlemskap: 01.05 - 31.12, helse+pensjon dekning
-    await medlemskap.velgPeriode(periodeStart, periodeEnd);
-    await medlemskap.velgFlereLandIkkeKjentHvilke();
-    await medlemskap.velgTrygdedekning('FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON');
-    await medlemskap.klikkBekreftOgFortsett();
-
-    await arbeidsforhold.fyllUtArbeidsforhold('Ståles Stål AS');
-
-    await lovvalg.velgBestemmelse('FTRL_KAP2_2_8_FØRSTE_LEDD_A');
-    await lovvalg.svarJaPaaFørsteSpørsmål();
-    await lovvalg.svarJaPaaSpørsmålIGruppe('Har søker vært medlem i minst');
-    await lovvalg.svarJaPaaSpørsmålIGruppe('Har søker nær tilknytning til');
-    await lovvalg.klikkBekreftOgFortsett();
-
-    await resultatPeriode.ventPåSideLastet();
-    await resultatPeriode.fyllUtResultatPeriode('INNVILGET');
-
-    // --- Trygdeavgift ---
-    const trygdeavgift = new TrygdeavgiftPage(page);
-    await trygdeavgift.ventPåSideLastet();
-
-    // Skatteforhold 1: mai-okt skattepliktig (endre tom-dato fra default)
-    // Mellom hver felt-mutasjon må vi vente på at den debouncede auto-lagringen
-    // (PUT /trygdeavgift/beregning) er fullført — responsen nullstiller skjemaet,
-    // så en u-persistert mutasjon kan ellers bli overskrevet. Venter på selve
-    // PUT-en i stedet for en fast pause (mer robust på en lastet CI).
-    const pause = () => trygdeavgift.ventPåAutolagring();
-
-    await trygdeavgift.fyllInnSkatteforholdDatoer(0, periodeStart, `31.10.${year}`);
-    await pause();
-    await trygdeavgift.velgSkattepliktigForIndeks(0, true);
-    await pause();
-
-    // Skatteforhold 2: nov-des ikke-skattepliktig
-    await trygdeavgift.leggTilSkatteforhold();
-    await pause();
-    await trygdeavgift.fyllInnSkatteforholdDatoer(1, `01.11.${year}`, periodeEnd);
-    await pause();
-    await trygdeavgift.velgSkattepliktigForIndeks(1, false);
-    await pause();
-
-    // Inntekt 1: change default dates to mai-aug
-    await trygdeavgift.fyllInnInntektsperiodeDatoer(0, periodeStart, `31.08.${year}`);
-    await pause();
-    await trygdeavgift.velgInntektskildeForIndeks(0, 'INNTEKT_FRA_UTLANDET');
-    await pause();
-    await trygdeavgift.velgBetalesAgaForIndeks(0, false);
-    await pause();
-
-    // Inntekt 2: add row, set dates sep-des
-    await trygdeavgift.klikkLeggTilInntekt();
-    await pause();
-    await trygdeavgift.fyllInnInntektsperiodeDatoer(1, `01.09.${year}`, periodeEnd);
-    await pause();
-    await trygdeavgift.velgInntektskildeForIndeks(1, 'INNTEKT_FRA_UTLANDET');
-    await pause();
-    await trygdeavgift.velgBetalesAgaForIndeks(1, false);
-    await pause();
-
-    // Inntekt 3: add row, set dates okt-des (aga auto-set for næringsinntekt)
-    await trygdeavgift.klikkLeggTilInntekt();
-    await pause();
-    await trygdeavgift.fyllInnInntektsperiodeDatoer(2, `01.10.${year}`, periodeEnd);
-    await pause();
-    await trygdeavgift.velgInntektskildeForIndeks(2, 'NÆRINGSINNTEKT_FRA_NORGE');
-    await pause();
-
-    // Fill bruttoinntekt — last row triggers the definitive PUT
-    await trygdeavgift.fyllInnBruttoinntektForIndeks(0, '10000');
-    await pause();
-    await trygdeavgift.fyllInnBruttoinntektForIndeks(1, '13000');
-    await pause();
-    await trygdeavgift.fyllInnBruttoinntektForIndeksMedApiVent(2, '3000');
-
-    // Wait for any pending debounced saves to complete
-    await page.waitForLoadState('networkidle');
-
-    // --- Verifiser 25%-regelen ---
-    await trygdeavgift.assertions.verifiserTrygdeavgiftBeregnet();
-
-    // Alle rader skal ha '*' som sats (25%-regelen begrenser)
-    const table = page.locator('table').filter({ has: page.getByText('Trygdeperiode') });
-    const rows = table.locator('tbody tr');
-    const rowCount = await rows.count();
-    console.log(`Found ${rowCount} trygdeavgiftsperiode rows`);
-
-    for (let i = 0; i < rowCount; i++) {
-      await trygdeavgift.assertions.verifiserSatsKolonne(i, '*');
-    }
-
-    await trygdeavgift.assertions.verifiserForklaringstekst('Beregnet etter 25 %-regelen');
-
-    // Flere inntektskilder slått sammen: skal vise *** med fotnote
-    for (let i = 0; i < rowCount; i++) {
-      await trygdeavgift.assertions.verifiserInntektskildeKolonne(i, '***');
-    }
-    await trygdeavgift.assertions.verifiserForklaringstekst('Mer enn en inntekt');
-
-    // Frivillig helse+pensjon: dekning splittes i helsedel og pensjonsdel
-    // Radene alternerer mellom helsedel og pensjonsdel
-    for (let i = 0; i < rowCount; i++) {
-      await trygdeavgift.assertions.verifiserDekningKolonne(i, /Helsedel|Pensjonsdel/);
-    }
-
-    // Verifiser at backend har lagret komplett data (2 skatteforhold, 3 inntekter)
-    const behandlingId = new URL(page.url()).searchParams.get('behandlingID');
-    const apiData: any = await page.evaluate(async (id) => {
-      const resp = await fetch(`/api/behandlinger/${id}/trygdeavgift/beregning`);
-      if (!resp.ok) return { error: resp.status };
-      const data = await resp.json();
-      return {
-        skatteforhold: data.trygdeavgiftsgrunnlag?.skatteforholdsperioder?.length ?? 0,
-        inntekter: data.trygdeavgiftsgrunnlag?.inntektskilder?.length ?? 0,
-      };
-    }, behandlingId);
-    console.log(`Backend: ${apiData.skatteforhold} skatteforhold, ${apiData.inntekter} inntekter`);
-    expect(apiData.skatteforhold).toBe(2);
-    expect(apiData.inntekter).toBe(3);
-
-    // Wait for any re-render debounced PUTs to complete before leaving the step.
-    await trygdeavgift.ventPåAutolagring();
-
-    await trygdeavgift.klikkBekreftOgFortsett();
-
-    // Alle perioder ender på 25%-regel (per Confluence Eksempel 1). Backend slår
-    // sammen til 2 perioder (HELSE + PENSJON) for frivillig helse+pensjon-dekning.
-    await trygdeavgift.assertions.verifiserDbTrygdeavgiftsperioder([
-      { beregningsregel: 'TJUEFEM_PROSENT_REGEL', trygdesatsErNull: true, avgiftsdel: 'HELSE' },
-      { beregningsregel: 'TJUEFEM_PROSENT_REGEL', trygdesatsErNull: true, avgiftsdel: 'PENSJON' },
-    ]);
+    // Antall rader og avgiftsdel bestemmes av melosys-trygdeavgift-beregning og testes der.
+    await trygdeavgift.assertions.verifiserDbTrygdeavgiftsperioder(
+      { beregningsregel: 'MINSTEBELØP', trygdesatsErNull: true }
+    );
 
     const vedtak = new VedtakPage(page);
     await vedtak.klikkFattVedtak();

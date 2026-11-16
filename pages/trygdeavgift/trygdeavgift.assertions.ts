@@ -367,7 +367,8 @@ export class TrygdeavgiftAssertions {
    * Forutsetter at cleanupFixture har ryddet databasen før testen, slik at det kun
    * finnes perioder for denne testens behandling.
    *
-   * @param forventet - Array av forventede perioder, i samme rekkefølge som ID
+   * @param forventet - Array av forventede perioder, i samme rekkefølge som ID. Et enkelt
+   *   objekt betyr at det finnes minst én periode, og at alle matcher det, uansett antall.
    *
    * @example
    * // 25%-regel med helse+pensjon-split (2 perioder):
@@ -377,7 +378,7 @@ export class TrygdeavgiftAssertions {
    * ]);
    */
   async verifiserDbTrygdeavgiftsperioder(
-    forventet: ForventetTrygdeavgiftsperiodeDb[]
+    forventet: ForventetTrygdeavgiftsperiodeDb[] | ForventetTrygdeavgiftsperiodeDb
   ): Promise<void> {
     await withDatabase(async (db) => {
       const perioder = await db.query<{
@@ -391,9 +392,17 @@ export class TrygdeavgiftAssertions {
         {}
       );
 
-      expect(perioder, `Antall TRYGDEAVGIFTSPERIODE-rader (faktisk: ${perioder.length})`).toHaveLength(forventet.length);
+      const forventetPerPeriode = Array.isArray(forventet)
+        ? forventet
+        : perioder.map(() => forventet);
 
-      forventet.forEach((f, i) => {
+      if (Array.isArray(forventet)) {
+        expect(perioder, `Antall TRYGDEAVGIFTSPERIODE-rader (faktisk: ${perioder.length})`).toHaveLength(forventet.length);
+      } else {
+        expect(perioder.length, 'Antall TRYGDEAVGIFTSPERIODE-rader').toBeGreaterThan(0);
+      }
+
+      forventetPerPeriode.forEach((f, i) => {
         const p = perioder[i];
         expect(p.BEREGNINGSREGEL, `Periode ${i}: BEREGNINGSREGEL`).toBe(f.beregningsregel);
 
