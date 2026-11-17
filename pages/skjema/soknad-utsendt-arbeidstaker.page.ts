@@ -41,6 +41,22 @@ export class SoknadUtsendtArbeidstakerPage {
     await page.getByRole('link', { name: 'DEG SELV' }).click();
     await page.waitForURL(/\/oversikt/);
 
+    // Har brukeren arbeidsforhold i Aa-registeret, vises de i en nedtrekksliste
+    // (togglen melosys.skjema.arbeidsforhold-aareg). Arbeidsgivere utenfor listen
+    // oppgis via «Annen arbeidsgiver», som viser org.nr.-feltet.
+    const arbeidsforholdVelger = page.getByRole('combobox', { name: 'Velg arbeidsgiver', exact: true });
+    const orgnrFelt = page.getByRole('textbox', { name: 'Arbeidsgivers organisasjonsnummer' });
+    await expect(arbeidsforholdVelger.or(orgnrFelt)).toBeVisible();
+    if (await arbeidsforholdVelger.isVisible()) {
+      const aaregValg = arbeidsforholdVelger.locator('option', { hasText: `(${arbeidsgiverOrgnr})` });
+      if ((await aaregValg.count()) > 0) {
+        await arbeidsforholdVelger.selectOption(arbeidsgiverOrgnr);
+        await startSoknadViaIntroside(page);
+        return hentSkjemaIdFraUrl(page);
+      }
+      await arbeidsforholdVelger.selectOption({ label: 'Annen arbeidsgiver – oppgi organisasjonsnummer' });
+    }
+
     // Arbeidsgiveren settes i skjemaet først når ereg-oppslaget har svart. Klikkes
     // «Start søknad» før det, viser oversikten en valideringsfeil og går ikke videre.
     // Oppslaget går mot nettet fordi siden er ny; et cache-treff ville gitt tidsavbrudd her.
@@ -48,7 +64,7 @@ export class SoknadUtsendtArbeidstakerPage {
       r => r.url().includes(`/api/ereg/organisasjon-med-juridisk-enhet/${arbeidsgiverOrgnr}`) && r.ok(),
       { timeout: 30000 },
     );
-    await page.getByRole('textbox', { name: 'Arbeidsgivers organisasjonsnummer' }).fill(arbeidsgiverOrgnr);
+    await orgnrFelt.fill(arbeidsgiverOrgnr);
     const org = await (await eregSvar).json();
     await expect(page.locator('form').getByText(org.juridiskEnhet.navn, { exact: true })).toBeVisible();
     await startSoknadViaIntroside(page);
