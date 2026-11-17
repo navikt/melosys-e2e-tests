@@ -421,6 +421,10 @@ export class UnleashHelper {
       // faktureringskomponenten setter datoBestilt til i dag, så cronjobben (hvert minutt) sender
       // fakturaene til OEBS med en gang. Ukjent toggle er på lokalt; står her for å gjøre det eksplisitt.
       { name: 'melosys.faktureringskomponent.send_faktura_instant', enabled: true },
+      // Forskuddsfakturering for Avtaleland (MELOSYS-8397) er ikke rullet ut. Lokalt er togglen på: melosys-api
+      // oppretter togglene i ToggleName.kt som på, og regner en ukjent toggle som på. Uten linja
+      // under kjører alle Avtaleland-testene den nye flyten. Tester for den nye flyten slår den på selv.
+      { name: 'melosys.avtaleland.forskuddsfakturering', enabled: false },
     ];
 
     const parseList = (value?: string): string[] =>
