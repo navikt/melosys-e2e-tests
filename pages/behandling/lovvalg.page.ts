@@ -45,6 +45,12 @@ export class LovvalgPage extends BasePage {
    * @param bestemmelse - Regulation code (e.g., 'FTRL_KAP2_2_1')
    */
   async velgBestemmelse(bestemmelse: string): Promise<void> {
+    // selectOption sender change-event også ved samme verdi, noe en bruker ikke kan gjøre i en
+    // native select. I en ny vurdering er bestemmelsen preutfylt, og et nytt valg nullstiller vilkårene.
+    await this.bestemmelseDropdown.waitFor({ state: 'visible' });
+    if ((await this.bestemmelseDropdown.inputValue()) === bestemmelse) {
+      return;
+    }
     await this.bestemmelseDropdown.selectOption(bestemmelse);
   }
 
