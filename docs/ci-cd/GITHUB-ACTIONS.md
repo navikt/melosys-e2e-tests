@@ -199,7 +199,7 @@ on:
 jobs:
   e2e-tests:
     needs: plan
-    runs-on: ${{ needs.plan.outputs.runner }}  # free ubuntu-latest; 8 cores for coverage
+    runs-on: ${{ needs.plan.outputs.runner }}  # ubuntu-latest-4-cores by default; collect_coverage always gets ubuntu-latest-8-cores
     timeout-minutes: 120
 ```
 
@@ -304,9 +304,9 @@ Failed tests:
 ### Key Metrics
 
 - **Shard job timeout**: 120 minutes
-- **Runner**: free `ubuntu-latest` (4 cores, 16 GB), 6 shards; `ubuntu-latest-8-cores` (paid) for coverage
+- **Runner**: `ubuntu-latest-4-cores` (4 cores, 16 GB), 6 shards. The repo is private, so `ubuntu-latest` has only 2 cores and 8 GB
 - **Images**: 15 (9 NAIS custom + 6 base)
-- **Run time**: 13–14 minutes for the full suite (4 runs, 02.10.2026)
+- **Run time**: 13–14 minutes for the full suite (4 runs, 02.10.2026, on the 4-core/16 GB runner the repo had while public)
 - **Per shard** (run 37033530898): pre-pull 69–108 s, `docker compose up` 52–87 s, health check 31–58 s, Playwright 361–460 s
 
 ---
@@ -472,16 +472,16 @@ services:
 
 **Prevents:** "no matching manifest" errors
 
-### 3. Free runner
+### 3. Runner size
 
-The shard jobs run on the free `ubuntu-latest` runner (the repo is public: 4 cores, 16 GB). Measured 02.10.2026 on the full suite with retries off:
+The shard jobs run on `ubuntu-latest-4-cores` (4 cores, 16 GB) by default. That is the size `ubuntu-latest` had while the repo was public; a private repo's `ubuntu-latest` has only 2 cores and 8 GB, less than the stack uses. Measured 02.10.2026, while the repo was public and `ubuntu-latest` had 4 cores and 16 GB, on the full suite with retries off:
 
-- **6 shards, free runner**: 13–14 min per run, 4 of 4 green
-- **3 shards, free runner**: 19.5 min (1 run, green)
+- **6 shards, 4-core `ubuntu-latest`**: 13–14 min per run, 4 of 4 green
+- **3 shards, 4-core `ubuntu-latest`**: 19.5 min (1 run, green)
 - **3 shards, `ubuntu-latest-8-cores`**: 18–19 min per run
-- **Memory**: about 9 of 16 GB used; `docker-compose.liten-runner.yml` caps the JVM heaps
+- **Memory**: about 9 of 16 GB used; `docker-compose.liten-runner.yml` caps the JVM heaps on `ubuntu-latest-4-cores` and `ubuntu-latest`
 
-`collect_coverage` always runs on `ubuntu-latest-8-cores`. Pick 8 cores yourself with `-f runner=ubuntu-latest-8-cores`.
+Pick another runner with `-f runner=ubuntu-latest-8-cores` or `-f runner=ubuntu-latest`; `collect_coverage` always runs on 8 cores. `ubuntu-latest` is not tried with 8 GB.
 
 ---
 
@@ -521,7 +521,7 @@ melosys-mock:
 **Cause**: Insufficient resources or slow image pulls
 
 **Solutions**:
-- Run on 8 cores with `-f runner=ubuntu-latest-8-cores`
+- Check which runner the run used: `ubuntu-latest-4-cores` is the default, `-f runner=ubuntu-latest-8-cores` gives more headroom, and `-f runner=ubuntu-latest` without coverage has only 2 cores and 8 GB
 - Pre-pull images in parallel
 - Raise the 200 s deadline in the «Wait for services to be healthy» step (the job timeout is not what fires)
 
@@ -560,9 +560,9 @@ docker inspect --format='{{.State.Health.Status}}' kafka
 curl http://localhost:8080/internal/health
 ```
 
-### Issue: High costs from 8-core runner
+### Issue: High runner costs
 
-The shard jobs run on the free `ubuntu-latest` runner by default. Only `collect_coverage` and runs started with `-f runner=ubuntu-latest-8-cores` use the paid runner. Don't hard-code `runs-on`: the plan job picks the runner, and the heap caps depend on it.
+The shard jobs run on `ubuntu-latest-4-cores` by default, since the repo is private and its `ubuntu-latest` (2 cores, 8 GB) is too small for the stack. Only `collect_coverage` and runs started with `-f runner=ubuntu-latest-8-cores` use the 8-core runner. Fewer shards (`-f shards=N`) cost fewer runner minutes. Don't hard-code `runs-on`: the plan job picks the runner, and the heap caps depend on it.
 
 ---
 
@@ -642,7 +642,7 @@ Docker errors are attached to each test result:
 
 ### Runner Costs
 
-The shard jobs run on the free `ubuntu-latest` runner. Only `collect_coverage` and runs started with `-f runner=ubuntu-latest-8-cores` use the paid **ubuntu-latest-8-cores** runner.
+The shard jobs run on the **ubuntu-latest-4-cores** runner, which has a higher per-minute rate than `ubuntu-latest` and a lower one than `ubuntu-latest-8-cores`. Since the repo is private, `ubuntu-latest` is no longer free: all three runners draw from the billing account's included Actions usage and are billed after that.
 
 ### Optimization Options
 
@@ -743,7 +743,7 @@ melosys-docker-compose/
 - **No downloads needed** - See results immediately
 - **Per-test errors** - Correlate Docker errors with specific tests
 - **Comprehensive artifacts** - Traces, videos, HTML report
-- **Fast execution** - Parallel image pulls, 8-core runner
+- **Fast execution** - Parallel image pulls, 6 shards on 4-core runners
 - **Reliable startup** - Health checks prevent flaky tests
 
 ### Repository Locations

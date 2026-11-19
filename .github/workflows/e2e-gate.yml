@@ -146,16 +146,19 @@ jobs:
     needs: lookup
     if: needs.lookup.outputs.hit != 'true'
     runs-on: ubuntu-latest
-    # E2E Tests har selv 120 min. Resten er kø, dispatch og polling.
-    timeout-minutes: 135
+    # Ventingen gir opp etter 55 min (lesetokenet varer én time). Resten er
+    # dispatch og avbryting.
+    timeout-minutes: 70
     outputs:
       run_id: ${{ steps.dispatch.outputs.run_id || steps.cancel.outputs.run_id }}
     env:
       E2E_REPO: navikt/melosys-e2e-tests
       CORRELATION_ID: ${{ inputs.service }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      # Tokenet varer én time, og E2E Tests tar ca. 68 minutter, så avbrytingen
-      # henter sitt eget.
+      # melosys-e2e-tests er privat, så kallerens github.token ser verken
+      # kjøringene eller statusen deres. All lesing og skriving mot e2e-repoet går
+      # med app-tokenet (eller E2E_TRIGGER_PAT). Tokenet varer én time, så
+      # ventingen og avbrytingen henter hvert sitt.
       - name: Hent app-token
         id: app-token
         if: inputs.melosys_ci_client_id != ''
@@ -171,7 +174,6 @@ jobs:
         id: dispatch
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.E2E_TRIGGER_PAT }}
-          READ_TOKEN: ${{ github.token }}
           SERVICE: ${{ inputs.service }}
           TAG: ${{ inputs.tag }}
           IMAGE_TAG: ${{ needs.lookup.outputs.image_tag }}
@@ -209,7 +211,7 @@ jobs:
           # Finner kjøringen via tittelen «E2E Tests · <correlation_id>» (run-name i
           # e2e-tests.yml). Den listes ikke med én gang, så det prøves i ca. 30 s.
           finn_kjoring() {
-            GH_TOKEN="$READ_TOKEN" gh run list -R "$E2E_REPO" --workflow e2e-tests.yml \
+            gh run list -R "$E2E_REPO" --workflow e2e-tests.yml \
                 --event workflow_dispatch -L 30 --json databaseId,displayTitle \
               | jq -r --arg t "E2E Tests · $CORRELATION_ID" \
                   '[.[] | select(.displayTitle == $t)][0].databaseId // empty' || true
@@ -248,25 +250,48 @@ jobs:
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "🚀 E2E Tests: https://github.com/$E2E_REPO/actions/runs/$RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Hent app-token for lesing
+        id: read-token
+        if: inputs.melosys_ci_client_id != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ inputs.melosys_ci_client_id }}
+          private-key: ${{ secrets.MELOSYS_CI_PRIVATE_KEY }}
+          owner: navikt
+          repositories: melosys-e2e-tests
+          permission-actions: read
+
       - name: Vent på E2E Tests
         id: wait
         env:
-          # Lesing med kallerens GITHUB_TOKEN: e2e-repoet er offentlig, og det
-          # sparer rate limiten til app-en eller PAT-en. Grensen er 1000 kall i
-          # timen, delt med alle workflows i kallerrepoet; gaten bruker 1–2 i minuttet.
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.read-token.outputs.token || secrets.E2E_TRIGGER_PAT }}
+          # Køoppføringen ligger i kallerrepoet, som app-tokenet ikke dekker.
+          CALLER_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.dispatch.outputs.run_id }}
           QUEUE_REF: ${{ inputs.queue_ref }}
         run: |
           # Egen polling i stedet for `gh run watch`: den har ingen retry, og én
           # forbigående API-feil ville gjort gaten rød.
+          # Hele suiten tar under 45 min med sharding. Fristen ligger før
+          # lesetokenet går ut, så en kjøring som henger gir en tydelig feil.
+          # Etter fristen slås statusen opp én siste gang, så en kjøring som ble
+          # ferdig rett før, ikke regnes som rød.
+          FRIST=$(( $(date +%s) + 55 * 60 ))
           FEIL_I_RAD=0
+          gi_opp() {
+            echo "::error::E2E Tests er ikke ferdig etter 55 minutter. Gaten gir opp og avbryter kjøringen."
+            exit 1
+          }
           while true; do
             sleep 60
+            SISTE=false
+            if [ "$(date +%s)" -ge "$FRIST" ]; then
+              SISTE=true
+            fi
             if [ -n "$QUEUE_REF" ]; then
               REF="${QUEUE_REF#refs/heads/}"
               # Bare 404 betyr «borte»; andre feil er forbigående og prøves igjen.
-              if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$REF" --silent 2> "$RUNNER_TEMP/ref.err" \
+              if ! GH_TOKEN="$CALLER_TOKEN" gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$REF" --silent 2> "$RUNNER_TEMP/ref.err" \
                  && grep -q "HTTP 404" "$RUNNER_TEMP/ref.err"; then
                 echo "::error::Køoppføringen er borte ($REF). E2E Tests avbrytes."
                 exit 1
@@ -285,6 +310,9 @@ jobs:
                 echo "::error::Statusoppslaget feilet 10 ganger på rad"
                 exit 1
               fi
+              if [ "$SISTE" = true ]; then
+                gi_opp
+              fi
               continue
             fi
             echo "$(date -u +%H:%M:%S) status=$STATUS conclusion=$CONCLUSION"
@@ -294,6 +322,9 @@ jobs:
               fi
               echo "::error::E2E Tests endte med $CONCLUSION"
               exit 1
+            fi
+            if [ "$SISTE" = true ]; then
+              gi_opp
             fi
           done
 
@@ -315,15 +346,14 @@ jobs:
         # Kjører når ventingen ikke ble grønn: gaten er avbrutt (label fjernet,
         # køoppføring kastet ut), har fått timeout, eller E2E Tests er rød.
         # En ferdig kjøring gir 409; det er ingen feil. Andre feil gir en advarsel,
-        # for da går suiten videre i opptil 68 minutter.
+        # for da går suiten videre til den er ferdig.
         if: always() && steps.dispatch.outcome != 'skipped' && steps.wait.outcome != 'success'
         env:
           GH_TOKEN: ${{ steps.cancel-token.outputs.token || secrets.E2E_TRIGGER_PAT }}
-          READ_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.dispatch.outputs.run_id }}
         run: |
           finn_kjoring() {
-            GH_TOKEN="$READ_TOKEN" gh run list -R "$E2E_REPO" --workflow e2e-tests.yml \
+            gh run list -R "$E2E_REPO" --workflow e2e-tests.yml \
                 --event workflow_dispatch -L 30 --json databaseId,displayTitle \
               | jq -r --arg t "E2E Tests · $CORRELATION_ID" \
                   '[.[] | select(.displayTitle == $t)][0].databaseId // empty' || true
@@ -368,8 +398,8 @@ jobs:
     if: needs.run.result == 'success'
     runs-on: ubuntu-latest
     steps:
-      # Egen innlogging: tokenet fra nais/login varer én time, og E2E Tests tar
-      # ca. 68 minutter. Markøren sparer bare tid, så en feil her gjør ikke gaten
+      # Egen innlogging: jobben kjører på en ny runner, og tokenet fra nais/login
+      # i lookup varer én time. Markøren sparer bare tid, så en feil her gjør ikke gaten
       # rød etter en grønn kjøring; neste kjøring på samme tree tester på nytt.
       - name: Login to NAIS registry
         id: login

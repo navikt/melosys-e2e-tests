@@ -1,5 +1,7 @@
-# Heap-tak for JVM-tjenestene når shard-jobbene kjører på gratis `ubuntu-latest` (4 kjerner, 16 GB).
-# Uten tak kan hver JVM ta 25 % av minnet (4 GB). e2e-tests.yml legger fila til via COMPOSE_FILE.
+# Heap-tak for JVM-tjenestene når shard-jobbene kjører på `ubuntu-latest-4-cores` (standard) eller `ubuntu-latest`.
+# Tallene er satt for 4 kjerner og 16 GB, som `ubuntu-latest` hadde mens repoet var offentlig, og som
+# `ubuntu-latest-4-cores` har. Privat har `ubuntu-latest` 2 kjerner og 8 GB, og det er ikke prøvd.
+# Uten tak kan hver JVM ta 25 % av minnet (4 GB på 16 GB). e2e-tests.yml legger fila til via COMPOSE_FILE.
 # Kafka har eget tak (1 GB), og Oracle XE tar maks 2 GB.
 x-heap-med-jacoco: &heap-med-jacoco "${JACOCO_AGENT_OPTS:-} -Xmx512m"
 
