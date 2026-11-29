@@ -1,4 +1,5 @@
 import { APIRequestContext } from '@playwright/test';
+import { USER_ID_VALID } from '../pages/shared/constants';
 
 /**
  * Helper for managing melosys-mock test data
@@ -463,7 +464,7 @@ export interface CreateJfrOppgaveOptions {
   medVedlegg?: boolean;
   /** Assigned resource/user ID (default: Z990693 - testuser) */
   tilordnetRessurs?: string;
-  /** Fødselsnummer for bruker. If not set, uses first person in PersonRepo */
+  /** Fødselsnummer for bruker (default: USER_ID_VALID) */
   brukerIdent?: string;
 }
 
@@ -496,9 +497,8 @@ export async function createJournalforingOppgaver(
     tilordnetRessurs: options.tilordnetRessurs ?? 'Z990693', // testuser
   };
 
-  if (options.brukerIdent) {
-    payload.brukerIdent = options.brukerIdent;
-  }
+  // Uten brukerIdent velger mocken første person i PersonRepo, som ikke er testpersonen vår.
+  payload.brukerIdent = options.brukerIdent ?? USER_ID_VALID;
 
   try {
     const response = await request.post('http://localhost:8083/testdata/jfr-oppgave', {

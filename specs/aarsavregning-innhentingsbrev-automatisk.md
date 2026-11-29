@@ -117,7 +117,7 @@ innhentingsbrevet ble sendt (og til hvem). Felles-oppsettet under er identisk me
 Vedtatt FTRL-sak med trygdeavgift som betales til NAV, avgiftsperiode i forrige år — samme
 oppskrift som 8123 sin `opprettVedtattIkkeSkattepliktigSak`:
 
-- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1111111111111`)
+- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1010101010101`)
 - `OpprettNySakPage.opprettStandardSak(USER_ID_VALID)` (FTRL / MEDLEMSKAP_LOVVALG / YRKESAKTIV / SØKNAD)
 - `MedlemskapPage`: `velgPeriode('01.01.${FORRIGE_AAR}', '31.12.${FORRIGE_AAR}')`
   (`TestPeriods.previousYearPeriod`) · `velgLand('Afghanistan')` ·
@@ -196,7 +196,7 @@ mot api-koden, ikke `SEND_BREV` — sistnevnte er doksys-forhåndsproduserte bre
 - **mottaker (scenario 1/3):** samme `DATA` inneholder mottakerens ident — fullmektig-substitusjon
   skjer i `hentMottakere` FØR prosessinstansen lages, så identen er fullmektigens når
   `FULLMEKTIG_SØKNAD` finnes, ellers brukers. Assertionen godtar **minst én** av `USER_ID_VALID`
-  (`30856910039`) og aktørId `1111111111111` (fnr/aktørId-format pinnes ved første grønne).
+  (`30856910039`) og aktørId `1010101010101` (fnr/aktørId-format pinnes ved første grønne).
   Helper-signatur: `verifiserInnhentingsbrevSendt(mottakerIdentifikatorer: string[], siden: Date)`,
   der `siden` er DB-tidspunktet fra `hentDbTidspunkt()` fanget rett før triggeren. Det lages
   nøyaktig ÉN slik prosessinstans (brevet går kun til én mottaker).

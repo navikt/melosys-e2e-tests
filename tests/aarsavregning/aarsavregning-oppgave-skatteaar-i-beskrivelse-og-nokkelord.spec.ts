@@ -33,7 +33,7 @@ import {withFaktureringDatabase} from '../../helpers/pg-db-helper';
  */
 
 /** AktørId for USER_ID_VALID (30856910039) i PDL-mocken — oppgavens gjelderfelt */
-const AKTOER_ID_VALID = '1111111111111';
+const AKTOER_ID_VALID = '1010101010101';
 
 /**
  * Felles forutsetning: vedtatt FTRL-sak med trygdeavgift som betales til NAV

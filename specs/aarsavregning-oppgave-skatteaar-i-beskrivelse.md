@@ -77,7 +77,7 @@ Beskrivelse-assertion er format-robust inntil avklaringen fra fagperson: assert 
 Vedtatt FTRL-sak med trygdeavgift som betales til NAV (ikke-skattepliktig), avgiftsperiode i
 forrige år — samme oppskrift som `tests/aarsavregning/aarsavregning-ikke-skattepliktig.spec.ts`:
 
-- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1111111111111`)
+- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1010101010101`)
 - `OpprettNySakPage.opprettStandardSak(USER_ID_VALID)` (FTRL / MEDLEMSKAP_LOVVALG / YRKESAKTIV / SØKNAD)
 - `MedlemskapPage`: `velgPeriode('01.01.${FORRIGE_AAR}', '31.12.${FORRIGE_AAR}')` (`TestPeriods.previousYearPeriod`) ·
   `velgLand('Afghanistan')` · `velgTrygdedekning('FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON')` **(verbatim)**
@@ -138,7 +138,7 @@ til nøyaktig **én** oppgave med `oppgavetype === 'BEH_ARSAVREG'` finnes, deret
 - `oppgavetype === 'BEH_ARSAVREG'` (← «riktig oppgavetype»)
 - `tema === 'TRY'` (← «riktig tema»)
 - `behandlingstema === 'ab0484'` (UTENFOR_AVTALAND_YRKESAKTIV — FTRL/YRKESAKTIV-mapping i `OppgaveGosysMapping`)
-- `aktoerId === '1111111111111'` (← «riktig gjelderfelt» for testbrukeren)
+- `aktoerId === '1010101010101'` (← «riktig gjelderfelt» for testbrukeren)
 
 Avslutt hver test med `waitForProcessInstances(page.request, 30)` slik at cleanup-fixturen ikke
 treffer aktive prosessinstanser.

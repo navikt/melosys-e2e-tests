@@ -204,7 +204,7 @@ sakstype-URL-en; bekreft mønster ved lokal kjøring) · les `behandlingID` fra 
   (`pages/behandling/aarsavregning.assertions.ts`) — samme mønster som `eos-pensjonist-aarsavregning-uten-grunnlag.spec.ts`:
   auto-opprettet men ikke saksbehandlet årsavregning er `UNDER_BEHANDLING`/`IKKE_FASTSATT`, ikke
   `AVSLUTTET`.
-- Innhentingsbrev: `verifiserInnhentingsbrevSendt([USER_ID_VALID, '1111111111111'], siden)` —
+- Innhentingsbrev: `verifiserInnhentingsbrevSendt([USER_ID_VALID, '1010101010101'], siden)` —
   samme helper og robusthetsmønster som 8122/8148 (`hentDbTidspunkt()` rett før vedtaket fanges som
   `siden`). **Ikke** en eksakt periode-dato-assert mot `DATA` (se status-merknad over — mapper-gapet).
 - Blokkerende melding (delvis avhengig av toggle som ikke finnes i main ennå, se status-merknad):

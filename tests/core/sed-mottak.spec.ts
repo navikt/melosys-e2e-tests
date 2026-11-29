@@ -542,8 +542,8 @@ test.describe('SED Mottak via melosys-eessi @eessi', () => {
    * fikses før den faktisk testet noe:
    *
    * 1. `mock/src/main/resources/eux/sedA009.json` beskrev en ANNEN person enn testpersonen
-   *    (`kjoenn: "K"`, `pin[0]: "01058312345"`), mens USER_ID_VALID (30856910039) er en mann
-   *    født samme dato. melosys-eessi fant personen på fødselsdato, avviste på kjønn
+   *    (`kjoenn: "K"`, `pin[0]: "01058312345"`), mens testpersonen KARAFFEL TRIVIELL er en mann
+   *    født samme dato. melosys-eessi fant personen, avviste på kjønn
    *    («Identifisering feilet på kjønn» → FEIL_KJONN) og opprettet en ID-og-fordelingsoppgave
    *    i stedet for å publisere videre til api — korrekt oppførsel for en uidentifisert person.
    *    Ingen MOTTAK_SED ble derfor opprettet. Rettet i melosys-docker-compose; sedA003.json var
@@ -560,9 +560,15 @@ test.describe('SED Mottak via melosys-eessi @eessi', () => {
    * REGISTRERING_UNNTAK_NY_SAK → REGISTRERING_UNNTAK_GODKJENN → OPPRETT_OG_DISTRIBUER_BREV.
    * Verifisert lokalt mot eessi-profilen 2026-08-18 (13/13 i denne filen).
    *
-   * A001/A008/A010-templatene har samme feil person, men treffes ikke: de testes kun via den
-   * direkte mock-veien, som ikke går gjennom eessis personidentifisering. Skrives det en ny
-   * eessi-test for dem, må templaten rettes først.
+   * Slik identifiserer melosys-eessi personen i hver SED-template i mocken. eessi forkaster
+   * syntetiske numre, så en norsk pin med USER_ID_VALID teller ikke. Uten gyldig norsk pin søker
+   * eessi på navn og fødselsdato, og mocken svarer med USER_ID_VALID når etternavnet er
+   * «Testetternavn».
+   * - A003, A009 og A009_over2aar1dag (norsk pin USER_ID_VALID) og A001 (ingen norsk pin):
+   *   identifiseres som USER_ID_VALID.
+   * - A008: søket gir USER_ID_VALID, men templaten har `kjoenn: "K"`, så identifiseringen
+   *   feiler på kjønn.
+   * - A010: en annen person (annet etternavn, født 1986), så søket gir ingen treff.
    */
   test('skal håndtere A009 informasjonsforespørsel via eessi', async ({ request }) => {
     const eessiRunning = await isEessiRunning(request);

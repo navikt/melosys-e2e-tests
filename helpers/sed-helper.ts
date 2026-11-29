@@ -1,4 +1,5 @@
 import { APIRequestContext } from '@playwright/test';
+import { USER_ID_VALID } from '../pages/shared/constants';
 
 /**
  * Configuration for creating a MelosysEessiMelding
@@ -30,7 +31,7 @@ export interface SedConfig {
   gsakSaksnummer?: number;
   /** Person's fødselsnummer for journalpost (default: 30856910039) */
   fnr?: string;
-  /** Person's aktør ID (default: 1111111111111) */
+  /** Person's aktør ID (default: 1010101010101) */
   aktoerId?: string;
   /** List of citizenship country codes, e.g., ['DK', 'NO'] */
   statsborgerskap?: string[];
@@ -194,7 +195,8 @@ export class SedHelper {
       const response = await this.request.post(
         `${this.mockBaseUrl}/testdata/lag-melosys-eessi-melding`,
         {
-          data: config,
+          // Uten fnr bruker mocken sin egen standardperson, ikke USER_ID_VALID.
+          data: { fnr: USER_ID_VALID, ...config },
           headers: {
             'Content-Type': 'application/json',
           },

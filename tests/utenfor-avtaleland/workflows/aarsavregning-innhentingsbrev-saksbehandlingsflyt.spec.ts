@@ -45,7 +45,7 @@ import {setupPensjonistUtenGrunnlagMedAutoAarsavregning} from '../../aarsavregni
  */
 
 /** AktørId for USER_ID_VALID (30856910039) i PDL-mocken — brevets mottaker uten fullmektig */
-const AKTOER_ID_VALID = '1111111111111';
+const AKTOER_ID_VALID = '1010101010101';
 
 /** Brevmal-identifikator slik den står i SEND_BREV/brevbestilling-DATA (melosys-api Produserbaredokumenter) */
 const BREVMAL_INNHENTING = 'INNHENTING_AV_INNTEKTSOPPLYSNINGER';

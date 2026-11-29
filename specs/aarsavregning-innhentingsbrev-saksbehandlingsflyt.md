@@ -134,7 +134,7 @@ innhentingsbrevet.
 betales til NAV (ikke-skattepliktig). Samme oppskrift som
 `opprettVedtattIkkeSkattepliktigSak` i 8122/8123:
 
-- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1111111111111`)
+- bruker: `USER_ID_VALID` (`30856910039`, "TRIVIELL KARAFFEL"; aktørId i mock: `1010101010101`)
 - `OpprettNySakPage.opprettStandardSak(USER_ID_VALID)` (FTRL / MEDLEMSKAP_LOVVALG / YRKESAKTIV / SØKNAD)
 - `MedlemskapPage`: `velgPeriode(...)` med **`TestPeriods.currentYearPeriod`** (inneværende år) ·
   `velgLand('Afghanistan')` · `velgTrygdedekning('FTRL_2_9_FØRSTE_LEDD_C_HELSE_PENSJON')` **(verbatim)** ·
@@ -234,7 +234,7 @@ brev-prosessinstans for innhentingsbrevet finnes:
 - `STATUS === 'FERDIG'` (brevet er produsert, journalført og distribuert)
 - **mottaker (scenario 1):** brev-prosessens `DATA` inneholder brukerens identifikator ← «til
   bruker». Det er uavklart om `DATA` lagrer fnr eller aktørId (feature ikke implementert ennå) →
-  assertionen godtar at **minst én** av `USER_ID_VALID` (`30856910039`) og aktørId `1111111111111`
+  assertionen godtar at **minst én** av `USER_ID_VALID` (`30856910039`) og aktørId `1010101010101`
   står i `DATA`. Eksakt identifikator pinnes når feature-branchen lander.
   Helper-signatur: `verifiserInnhentingsbrevSendt(mottakerIdentifikatorer: string[])`.
 - **«brevet skal gjelde for inntektsåret X»:** behandlings-/avregningsåret er `FORRIGE_AAR` (NV
