@@ -1,5 +1,5 @@
 import {expect, test} from '../../fixtures';
-import type {Page} from '@playwright/test';
+import type {APIRequestContext, Page} from '@playwright/test';
 import {execSync} from 'node:child_process';
 import {AuthHelper} from '../../helpers/auth-helper';
 import {HovedsidePage} from '../../pages/hovedside.page';
@@ -139,13 +139,77 @@ async function antallÅrsavregningsbehandlinger(): Promise<number> {
     });
 }
 
-/** Sant når melosys-api har logget `tekst` etter `siden`. */
-function apiHarLogget(tekst: string, siden: Date): boolean {
-    const logg = execSync(`docker logs melosys-api --since ${siden.toISOString()} 2>&1`, {
+/**
+ * Antall ganger melosys-api har logget `tekst` den siste timen. Testen sammenligner antallet før
+ * og etter en handling, så klokkeforskjell mellom maskinen og Docker spiller ingen rolle.
+ */
+function antallLogglinjer(tekst: string): number {
+    const siden = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const logg = execSync(`docker logs melosys-api --since ${siden} 2>&1`, {
         encoding: 'utf-8',
-        maxBuffer: 10 * 1024 * 1024,
+        maxBuffer: 100 * 1024 * 1024,
     });
-    return logg.includes(tekst);
+    return logg.split(tekst).length - 1;
+}
+
+async function hentSaksnummer(behandlingId: string): Promise<string> {
+    return await withDatabase(async (db) => {
+        const rad = await db.queryOne<{SAKSNUMMER: string}>('SELECT SAKSNUMMER FROM BEHANDLING WHERE ID = :id', {
+            id: behandlingId,
+        });
+        return rad!.SAKSNUMMER;
+    });
+}
+
+/**
+ * Starter jobben for ikke-skattepliktige og venter på at akkurat denne kjøringen er ferdig.
+ * Statusendepunktet beholder tallene fra forrige kjøring til en ny starter, og jobben kan bli
+ * liggende i kø bak annet asynkront arbeid. Derfor venter vi til `startedAt` er endret.
+ */
+async function kjørJobbenForIkkeSkattepliktige(
+    request: APIRequestContext,
+    adminApi: AdminApiHelper
+): Promise<{antallFunnet: number; antallProsessert: number}> {
+    const førStart = (await (await adminApi.getIkkeSkattepliktigeSakerStatus(request)).json()).startedAt ?? null;
+    await adminApi.finnIkkeSkattepliktigeSaker(request, PERIODE_ISO.start, PERIODE_ISO.end, true);
+
+    let status: {isRunning: boolean; startedAt: string | null; antallFunnet: number; antallProsessert: number};
+    await expect
+        .poll(
+            async () => {
+                status = await (await adminApi.getIkkeSkattepliktigeSakerStatus(request)).json();
+                return status.startedAt !== førStart && !status.isRunning;
+            },
+            {message: 'Venter på at jobben for ikke-skattepliktige er kjørt', timeout: 60_000}
+        )
+        .toBe(true);
+    console.log(`⚙️ Jobben: funnet ${status!.antallFunnet}, prosessert ${status!.antallProsessert}`);
+    expect(typeof status!.antallFunnet, 'Statusen skal ha antallFunnet').toBe('number');
+    return status!;
+}
+
+/**
+ * Går fra Trygdeavgift til vedtakssteget i den nye vurderingen. På CI har web hoppet tilbake til
+ * første steg like etter at behandlingen er åpnet, slik at vi aldri kom til vedtakssteget. Hva som
+ * utløser hoppet, er ikke funnet, så vi prøver opptil tre ganger.
+ */
+async function gåFraTrygdeavgiftTilVedtak(page: Page): Promise<void> {
+    const behandling = new BehandlingPage(page);
+    const trygdeavgift = new TrygdeavgiftPage(page);
+    const grunnForNyttVedtak = page.getByRole('combobox', {name: /^Oppgi grunn for nytt vedtak/});
+
+    for (let forsøk = 1; forsøk <= 3; forsøk++) {
+        await behandling.gåTilTrygdeavgift();
+        await trygdeavgift.ventPåSideLastet();
+        await trygdeavgift.klikkBekreftOgFortsett();
+        const vedtaksstegetVises = await grunnForNyttVedtak
+            .waitFor({state: 'visible', timeout: 10_000})
+            .then(() => true)
+            .catch(() => false);
+        if (vedtaksstegetVises) return;
+        console.log(`⚠️ Vedtakssteget kom ikke etter forsøk ${forsøk}, prøver Trygdeavgift på nytt`);
+    }
+    await expect(grunnForNyttVedtak, 'Etter trygdeavgift skal vedtakssteget for ny vurdering vises').toBeVisible();
 }
 
 test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)', () => {
@@ -159,8 +223,6 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         const adminApi = new AdminApiHelper();
         const hovedside = new HovedsidePage(page);
         const opprettSak = new OpprettNySakPage(page);
-        const behandling = new BehandlingPage(page);
-        const trygdeavgift = new TrygdeavgiftPage(page);
         const vedtak = new VedtakPage(page);
 
         await unleash.disableFeature('melosys.faktureringskomponenten.ikke-tidligere-perioder');
@@ -184,26 +246,31 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         await unleash.enableFeature('melosys.faktureringskomponenten.ikke-tidligere-perioder');
 
         // --- 1. Skattehendelse for året: ingen årsavregning ---
-        // Før 8332 oppretter consumeren en årsavregningsprosess; etter 8332 logger den at ingen sak
-        // har trygdeavgift. Vi venter på det som kommer først, og krever at det er loggen.
-        const førSkattehendelse = new Date(Date.now() - 2_000);
+        // Før 8332 oppretter consumeren en årsavregningsprosess. Etter 8332 logger oppslaget at det
+        // hopper over menybehandlingen i denne saken. Vi venter på det som kommer først, og krever
+        // at det er loggen, så steget ikke blir grønt av en annen grunn til at saken ikke velges.
+        const saksnummer = await hentSaksnummer(menybehandlingId!);
+        const hopperOverLogg = `Hopper over 1 behandling(er) uten vedtak i sak ${saksnummer} ved oppslag for årsavregning`;
+        const hopperOverFør = antallLogglinjer(hopperOverLogg);
         publishSkattehendelse({gjelderPeriode: String(FORRIGE_AAR), identifikator: USER_ID_VALID, hendelsetype: 'NY'});
-        const ingenSakLogg = `Fant ingen sak med trygdeavgift for aktør: ${USER_ID_VALID}`;
         await expect
             .poll(
-                async () => apiHarLogget(ingenSakLogg, førSkattehendelse) || (await antallÅrsavregningsbehandlinger()) > 0,
+                async () =>
+                    antallLogglinjer(hopperOverLogg) > hopperOverFør || (await antallÅrsavregningsbehandlinger()) > 0,
                 {message: 'Venter på at skattehendelsen er behandlet', timeout: 60_000}
             )
             .toBe(true);
         await waitForProcessInstances(page.request, 30);
         expect(await antallÅrsavregningsbehandlinger(), 'Skattehendelsen skal ikke gi årsavregning').toBe(0);
-        expect(apiHarLogget(ingenSakLogg, førSkattehendelse), 'api skal logge at ingen sak har trygdeavgift').toBe(true);
+        expect(
+            antallLogglinjer(hopperOverLogg),
+            'api skal logge at oppslaget hopper over menybehandlingen'
+        ).toBeGreaterThan(hopperOverFør);
 
         // --- 2. Jobben for ikke-skattepliktige for året: finner ikke saken ---
-        await adminApi.finnIkkeSkattepliktigeSaker(request, PERIODE_ISO.start, PERIODE_ISO.end, true);
-        const førsteJobb = await adminApi.waitForIkkeSkattepliktigeSakerJob(request, 60, 1000);
+        const førsteJobb = await kjørJobbenForIkkeSkattepliktige(request, adminApi);
         await waitForProcessInstances(page.request, 30);
-        expect(førsteJobb.antallFunnet ?? 0, 'Jobben skal ikke finne saken').toBe(0);
+        expect(førsteJobb.antallFunnet, 'Jobben skal ikke finne saken').toBe(0);
         expect(await antallÅrsavregningsbehandlinger(), 'Jobben skal ikke gi årsavregning').toBe(0);
 
         // --- 3. Kontroll: vedtak i ny vurdering → jobben finner saken, grunnlaget er vedtaket ---
@@ -217,17 +284,7 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         );
         await hovedside.goto();
         await page.getByRole('link', {name: 'TRIVIELL KARAFFEL -'}).first().click();
-        // Uten denne ventingen hopper web tilbake til første steg når behandlingen er lastet,
-        // og klikket på Trygdeavgift går tapt (sett på CI, der testen ikke har slowMo).
-        await page.getByRole('heading', {name: 'Personopplysninger'}).waitFor({state: 'visible'});
-        await page.waitForLoadState('networkidle');
-        await behandling.gåTilTrygdeavgift();
-        await trygdeavgift.ventPåSideLastet();
-        await trygdeavgift.klikkBekreftOgFortsett();
-        await expect(
-            page.getByRole('combobox', {name: /^Oppgi grunn for nytt vedtak/}),
-            'Etter trygdeavgift skal vedtakssteget for ny vurdering vises'
-        ).toBeVisible({timeout: 15_000});
+        await gåFraTrygdeavgiftTilVedtak(page);
 
         const nyVurderingId = new URL(page.url()).searchParams.get('behandlingID');
         expect(nyVurderingId, 'behandlingID skal stå i URL-en').not.toBeNull();
@@ -243,8 +300,7 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         expect(await antallÅrsavregningsbehandlinger(), 'Vedtaket skal ikke selv gi årsavregning (togglen er av)').toBe(0);
 
         await unleash.enableFeature('melosys.faktureringskomponenten.ikke-tidligere-perioder');
-        await adminApi.finnIkkeSkattepliktigeSaker(request, PERIODE_ISO.start, PERIODE_ISO.end, true);
-        const andreJobb = await adminApi.waitForIkkeSkattepliktigeSakerJob(request, 60, 1000);
+        const andreJobb = await kjørJobbenForIkkeSkattepliktige(request, adminApi);
         await waitForProcessInstances(page.request, 60);
         expect(andreJobb.antallProsessert, 'Jobben skal finne saken når den har et vedtak').toBe(1);
 
