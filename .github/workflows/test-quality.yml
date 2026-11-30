@@ -28,4 +28,4 @@ jobs:
         with:
           node-version: 20
       - name: Sjekk for expect(true) og svelge-catcher
-        run: npm run check:tests
+        run: node scripts/check-vacuous-tests.mjs
