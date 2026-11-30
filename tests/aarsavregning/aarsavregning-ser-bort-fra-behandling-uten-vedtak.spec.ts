@@ -217,10 +217,17 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         );
         await hovedside.goto();
         await page.getByRole('link', {name: 'TRIVIELL KARAFFEL -'}).first().click();
+        // Uten denne ventingen hopper web tilbake til første steg når behandlingen er lastet,
+        // og klikket på Trygdeavgift går tapt (sett på CI, der testen ikke har slowMo).
+        await page.getByRole('heading', {name: 'Personopplysninger'}).waitFor({state: 'visible'});
+        await page.waitForLoadState('networkidle');
         await behandling.gåTilTrygdeavgift();
         await trygdeavgift.ventPåSideLastet();
         await trygdeavgift.klikkBekreftOgFortsett();
-        await page.waitForLoadState('networkidle');
+        await expect(
+            page.getByRole('combobox', {name: /^Oppgi grunn for nytt vedtak/}),
+            'Etter trygdeavgift skal vedtakssteget for ny vurdering vises'
+        ).toBeVisible({timeout: 15_000});
 
         const nyVurderingId = new URL(page.url()).searchParams.get('behandlingID');
         expect(nyVurderingId, 'behandlingID skal stå i URL-en').not.toBeNull();
