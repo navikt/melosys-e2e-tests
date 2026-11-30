@@ -16,40 +16,40 @@ This is an E2E testing project for Melosys using Playwright and TypeScript. The 
 
 ```bash
 # Run all E2E tests
-npm test
+pnpm test
 
 # Run specific test file
-npm test tests/example-workflow.spec.ts
+pnpm test tests/example-workflow.spec.ts
 
 # Run specific test by name
-npx playwright test "should complete a basic workflow" --project=chromium --reporter=list --workers=1
+pnpm exec playwright test "should complete a basic workflow" --project=chromium --reporter=list --workers=1
 
 # Run with browser visible (headed mode)
-npm run test:headed
+pnpm run test:headed
 
 # Debug mode (step through test)
-npm run test:debug
+pnpm run test:debug
 
 # Interactive UI mode (best for development)
-npm run test:ui
+pnpm run test:ui
 ```
 
-**Note:** `npm test` (and the `test:headed`/`test:debug`/`test:ui`/`test:record` siblings) are pinned to `--project=chromium`, so they do **not** run the opt-in ATDD/BDD example. That example runs locally via `npm run test:bdd` (runs `npx bddgen` first, then `playwright test --project=bdd`) and is not part of CI by default — dispatch the `E2E Tests` workflow with `run_bdd=true` to run it on CI. While BDD is being stabilised, `run_bdd=true` runs **only** `--project=bdd` (not chromium), so an unrelated flaky chromium test can't sink the BDD experiment. See `docs/atdd/README.md`.
+**Note:** `pnpm test` (and the `test:headed`/`test:debug`/`test:ui`/`test:record` siblings) are pinned to `--project=chromium`, so they do **not** run the opt-in ATDD/BDD example. That example runs locally via `pnpm run test:bdd` (runs `pnpm exec bddgen` first, then `playwright test --project=bdd`) and is not part of CI by default — dispatch the `E2E Tests` workflow with `run_bdd=true` to run it on CI. While BDD is being stabilised, `run_bdd=true` runs **only** `--project=bdd` (not chromium), so an unrelated flaky chromium test can't sink the BDD experiment. See `docs/atdd/README.md`.
 
 #### ATDD/BDD Example (opt-in — Trygdeavtale)
 
 ```bash
 # Run the ATDD example (Gherkin .feature files → DSL → drivers → POMs)
-npm run test:bdd
+pnpm run test:bdd
 ```
 
-Four-layer ATDD (Farley) example scoped to trygdeavtale. Opt-in, not in `npm test`/CI. See `docs/atdd/README.md` for the scenario catalogue, the override-step pattern, mock constraints, and the "Er playwright-bdd nødvendig?" verdict (with a plain-Playwright `@manual` demo that drives the same DSL without Gherkin).
+Four-layer ATDD (Farley) example scoped to trygdeavtale. Opt-in, not in `pnpm test`/CI. See `docs/atdd/README.md` for the scenario catalogue, the override-step pattern, mock constraints, and the "Er playwright-bdd nødvendig?" verdict (with a plain-Playwright `@manual` demo that drives the same DSL without Gherkin).
 
 #### Unit Tests (Node.js built-in test runner)
 
 ```bash
 # Run unit tests
-npm run test:unit
+pnpm run test:unit
 ```
 
 **What are unit tests?**
@@ -59,29 +59,29 @@ Unit tests verify the test reporter and summary generation logic without running
 
 ```bash
 # Record a new workflow (opens browser with Playwright Inspector)
-npm run codegen
+pnpm run codegen
 
 # Run test with trace for debugging
-npx playwright test --trace on
+pnpm exec playwright test --trace on
 ```
 
 ### Viewing Results
 
 ```bash
 # View HTML report
-npm run show-report
+pnpm run show-report
 
 # View specific trace file
-npm run show-trace test-results/.../trace.zip
+pnpm run show-trace test-results/.../trace.zip
 
 # Open videos
-npm run open-videos
+pnpm run open-videos
 
 # Open screenshots
-npm run open-screenshots
+pnpm run open-screenshots
 
 # Clean results
-npm run clean-results
+pnpm run clean-results
 ```
 
 ### Running tests on CI
@@ -92,10 +92,10 @@ See [docs/ci-cd/KJOR-E2E-PA-CI.md](docs/ci-cd/KJOR-E2E-PA-CI.md) for `make ci`, 
 
 ```bash
 # Install dependencies
-npm install
+pnpm install --frozen-lockfile
 
 # Install Playwright browsers
-npx playwright install
+pnpm exec playwright install
 
 # Start required services (LOCAL development only)
 cd ../melosys-docker-compose
@@ -260,8 +260,8 @@ The cleanup fixture resets toggles before/after each test (`UnleashHelper.resetC
 
 **Local:**
 ```bash
-UNLEASH_FORCE_DISABLE=melosys.trygdeavgift.25-prosentregel npm test
-# or put the same line in .env.local (gitignored) and just run: npm test
+UNLEASH_FORCE_DISABLE=melosys.trygdeavgift.25-prosentregel pnpm test
+# or put the same line in .env.local (gitignored) and just run: pnpm test
 ```
 
 **GitHub Actions** (the `E2E Tests` workflow is dispatch-only) — use the `unleash_force_disable` / `unleash_force_enable` inputs:
@@ -658,7 +658,7 @@ Tests tagged with `@manual` are skipped by default and only run when explicitly 
 test('should perform manual verification @manual', async ({ page }) => {
   // This test requires manual steps or verification
   // Skipped during normal test runs
-  // Run with: MANUAL_TESTS=true npm test
+  // Run with: MANUAL_TESTS=true pnpm test
 });
 ```
 
@@ -669,7 +669,7 @@ test('should perform manual verification @manual', async ({ page }) => {
 
 **Running manual tests:**
 ```bash
-MANUAL_TESTS=true npm test
+MANUAL_TESTS=true pnpm test
 ```
 
 ### @known-error - Expected Failures
@@ -738,7 +738,7 @@ test('should handle missing data gracefully @expect-docker-errors', async ({ pag
 | Can fail CI | ❌ N/A | ❌ No | ✅ Yes (from assertions) |
 | Docker log check | ✅ Yes | ✅ Yes | ❌ Skipped |
 | Use case | Manual-only tests | Known bugs | Expected backend errors |
-| Run command | `MANUAL_TESTS=true npm test` | `npm test` | `npm test` |
+| Run command | `MANUAL_TESTS=true pnpm test` | `pnpm test` | `pnpm test` |
 
 ## Common Patterns
 
@@ -818,7 +818,7 @@ Key steps:
 4. Create Docker network `melosys.docker-internal`
 5. Start Docker Compose services
 6. Wait for services to be healthy (checks `http://localhost:3000/melosys/`)
-7. Run tests with `npx playwright test`
+7. Run tests with `pnpm exec playwright test`
 8. Upload artifacts (test results, videos, traces)
 9. Publish test report comment on PRs
 
@@ -832,22 +832,22 @@ Key steps:
 
 1. **Check trace file first** - Most comprehensive debugging info
    ```bash
-   npm run show-trace test-results/.../trace.zip
+   pnpm run show-trace test-results/.../trace.zip
    ```
 
 2. **View video recording** - See what actually happened
    ```bash
-   npm run open-videos
+   pnpm run open-videos
    ```
 
 3. **Check screenshots** - Captured at failure point
    ```bash
-   npm run open-screenshots
+   pnpm run open-screenshots
    ```
 
 4. **Run in UI mode** - Best for live debugging
    ```bash
-   npm run test:ui
+   pnpm run test:ui
    ```
 
 5. **Increase slow motion** - See actions more clearly
@@ -875,14 +875,14 @@ Key steps:
 ## Recording New Workflows
 
 1. Start services (local): `cd ../melosys-docker-compose && make dev-eessi`
-2. Run codegen: `npm run codegen`
+2. Run codegen: `pnpm run codegen`
 3. Perform workflow in opened browser
 4. Copy generated code from Playwright Inspector
 5. Create new test file in `tests/` directory
 6. Add `AuthHelper`, `FormHelper` imports
 7. Replace direct `fill()` calls with `formHelper.fillAndWait()` for dynamic fields
 8. Add database verification with `withDatabase()`
-9. Test locally: `npm run test:ui`
+9. Test locally: `pnpm run test:ui`
 
 ## Important Notes
 

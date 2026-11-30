@@ -444,7 +444,7 @@ function finnFiler(rot, navn) {
 /** Antall tester i utvalget, fra playwright test --list. Trenger ikke stacken. */
 function tellTester(grep) {
   // --reporter=list overstyrer rapportørene i configen, som ellers skriver over playwright-report/.
-  const liste = kjørTekst('npx', ['playwright', 'test', '--project=chromium', '--list', '--reporter=list', ...(grep ? ['--grep', grep] : [])]);
+  const liste = kjørTekst('pnpm', ['exec', 'playwright', 'test', '--project=chromium', '--list', '--reporter=list', ...(grep ? ['--grep', grep] : [])]);
   const antall = Number(/^Total: (\d+) tests?/m.exec(liste)?.[1]);
   if (!Number.isInteger(antall)) throw new Error('Fant ikke antall tester i utdataene fra playwright test --list.');
   return antall;
@@ -465,7 +465,7 @@ const lokaleAvhengigheter = (slowmo = null) => ({
   kjørPlaywright: async (grep) => {
     const json = join(ROOT, 'test-results', 'opptak.json');
     rmSync(json, { force: true });
-    const { kode } = await strøm('npx', ['playwright', 'test', '--project=chromium', ...(grep ? ['--grep', grep] : [])], { env: lokalEnv(process.env, slowmo) });
+    const { kode } = await strøm('pnpm', ['exec', 'playwright', 'test', '--project=chromium', ...(grep ? ['--grep', grep] : [])], { env: lokalEnv(process.env, slowmo) });
     return { kode, json: existsSync(json) ? json : null };
   },
 });

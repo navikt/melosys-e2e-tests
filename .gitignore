@@ -106,9 +106,9 @@ debug-*.png
 debug-*.jpg
 *.trace
 
-# Package manager locks (keep package-lock.json, exclude others if using different managers)
-# yarn.lock
-# pnpm-lock.yaml
+# pnpm-lock.yaml is tracked; do not add locks from other package managers.
+package-lock.json
+yarn.lock
 
 # API recordings - checked in for CI replay
 # /recordings/

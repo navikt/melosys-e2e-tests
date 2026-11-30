@@ -8,8 +8,8 @@ Get started with Melosys E2E tests in 5 minutes.
 
 ```bash
 # 1. Install dependencies
-npm install
-npx playwright install
+pnpm install --frozen-lockfile
+pnpm exec playwright install
 
 # 2. Create .env file
 cp .env.example .env
@@ -39,13 +39,13 @@ curl http://localhost:3000/melosys/
 cd ../melosys-e2e-tests
 
 # Run all tests
-npm test
+pnpm test
 
 # Run in UI mode (best for development)
-npm run test:ui
+pnpm run test:ui
 
 # Run specific test
-npm test tests/example-workflow.spec.ts
+pnpm test tests/example-workflow.spec.ts
 ```
 
 ---
@@ -58,7 +58,7 @@ cd ../melosys-docker-compose && make dev-eessi
 
 # 2. Start recording
 cd ../melosys-e2e-tests
-npm run codegen
+pnpm run codegen
 
 # 3. Perform your workflow in the opened browser
 # 4. Copy generated code from Playwright Inspector
@@ -71,16 +71,16 @@ npm run codegen
 
 ```bash
 # HTML report (after tests run)
-npm run show-report
+pnpm run show-report
 
 # Trace viewer (detailed debugging)
-npm run show-trace test-results/[path]/trace.zip
+pnpm run show-trace test-results/[path]/trace.zip
 
 # Videos
-npm run open-videos
+pnpm run open-videos
 
 # Screenshots
-npm run open-screenshots
+pnpm run open-screenshots
 ```
 
 ---
@@ -89,19 +89,19 @@ npm run open-screenshots
 
 ```bash
 # Development
-npm run test:ui           # Interactive UI mode
-npm run test:headed       # See browser while running
-npm run test:debug        # Step through test
-npm run codegen           # Record new workflow
+pnpm run test:ui           # Interactive UI mode
+pnpm run test:headed       # See browser while running
+pnpm run test:debug        # Step through test
+pnpm run codegen           # Record new workflow
 
 # Running
-npm test                  # Run all tests
-npm test tests/my-test.spec.ts  # Run specific test
+pnpm test                  # Run all tests
+pnpm test tests/my-test.spec.ts  # Run specific test
 
 # Results
-npm run show-report       # View HTML report
-npm run show-trace        # View trace
-npm run clean-results     # Clean old results
+pnpm run show-report       # View HTML report
+pnpm run show-trace        # View trace
+pnpm run clean-results     # Clean old results
 ```
 
 ---

@@ -135,19 +135,19 @@ wait-healthy: ## Wait for all services to be healthy
 
 .PHONY: test
 test: ## Run all E2E tests
-	@npm test
+	@pnpm test
 
 .PHONY: test-ui
 test-ui: ## Run tests in UI mode
-	@npm run test:ui
+	@pnpm run test:ui
 
 .PHONY: test-headed
 test-headed: ## Run tests with visible browser
-	@npm run test:headed
+	@pnpm run test:headed
 
 .PHONY: test-debug
 test-debug: ## Run tests in debug mode
-	@npm run test:debug
+	@pnpm run test:debug
 
 # ==============================================================================
 # CI (GitHub Actions)
@@ -219,15 +219,15 @@ pr-opptak: ## Record the tests a PR affects and put the videos in its descriptio
 
 .PHONY: codegen
 codegen: ## Record new workflow with Playwright codegen
-	@npm run codegen
+	@pnpm run codegen
 
 .PHONY: show-report
 show-report: ## View HTML test report
-	@npm run show-report
+	@pnpm run show-report
 
 .PHONY: clean-results
 clean-results: ## Clean test results
-	@npm run clean-results
+	@pnpm run clean-results
 
 # ==============================================================================
 # Information

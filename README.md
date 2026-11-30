@@ -11,14 +11,14 @@ End-to-end tests for Melosys using Playwright and TypeScript. Record workflows, 
 cd ../melosys-docker-compose && make dev-eessi
 
 # 2. Install dependencies
-npm install
-npx playwright install
+pnpm install --frozen-lockfile
+pnpm exec playwright install
 
 # 3. Run tests
-npm test
+pnpm test
 
 # 4. Interactive mode (recommended for development)
-npm run test:ui
+pnpm run test:ui
 ```
 
 ## Architecture
@@ -234,7 +234,7 @@ sequenceDiagram
     participant DB as 💾 Oracle DB
 
     Note over Dev,DB: Recording Phase
-    Dev->>PW: npm run codegen
+    Dev->>PW: pnpm run codegen
     PW->>App: Opens browser
     Dev->>App: Perform workflow
     App->>API: API calls
@@ -245,7 +245,7 @@ sequenceDiagram
     Note over Dev: Copy code to test file
 
     Note over Dev,DB: Execution Phase
-    Dev->>PW: npm test
+    Dev->>PW: pnpm test
     PW->>App: Execute recorded actions
     App->>API: API calls
     API->>DB: Save data
@@ -303,51 +303,51 @@ graph LR
 
 ```bash
 # Record new workflow with code generation
-npm run codegen
+pnpm run codegen
 
 # Run test with trace for debugging
-npx playwright test --trace on
+pnpm exec playwright test --trace on
 ```
 
 ### Running Tests
 
 ```bash
 # All tests
-npm test
+pnpm test
 
 # Specific test file
-npm test tests/example-workflow.spec.ts
+pnpm test tests/example-workflow.spec.ts
 
 # Specific test by name
-npx playwright test --grep "workflow name"
+pnpm exec playwright test --grep "workflow name"
 
 # With visible browser
-npm run test:headed
+pnpm run test:headed
 
 # Debug mode (step through)
-npm run test:debug
+pnpm run test:debug
 
 # Interactive UI (best for development)
-npm run test:ui
+pnpm run test:ui
 ```
 
 ### Viewing Results
 
 ```bash
 # HTML report
-npm run show-report
+pnpm run show-report
 
 # Trace viewer (most detailed)
-npm run show-trace
+pnpm run show-trace
 
 # Videos
-npm run open-videos
+pnpm run open-videos
 
 # Screenshots
-npm run open-screenshots
+pnpm run open-screenshots
 
 # Clean results
-npm run clean-results
+pnpm run clean-results
 ```
 
 ## Helper Classes
@@ -476,7 +476,7 @@ Workflow at `.github/workflows/e2e-tests.yml`:
 graph TD
     A[🚀 Trigger: workflow_dispatch] --> B[📥 Checkout Code]
     B --> C[⚙️ Setup Node.js 20]
-    C --> D[📦 Install npm dependencies]
+    C --> D[📦 Install pnpm dependencies]
     D --> E[🎭 Install Playwright browsers]
     E --> F[🔐 Login to NAIS registry]
     F --> G[🌐 Create Docker network]
@@ -538,7 +538,7 @@ cat .env
 ### Recorded test breaks after UI changes
 ```bash
 # Re-record with codegen
-npm run codegen
+pnpm run codegen
 
 # Or ask frontend for stable data-testid attributes
 ```
