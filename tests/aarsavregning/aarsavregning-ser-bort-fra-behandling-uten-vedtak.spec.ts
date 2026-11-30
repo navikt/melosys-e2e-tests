@@ -34,9 +34,10 @@ import {withDatabase} from '../../helpers/db-helper';
  * Før 8332 (api før b084d5047c) feiler steg 1 og 2: begge oppretter årsavregning på grunnlag av
  * menybehandlingen.
  *
- * Togglen melosys.faktureringskomponenten.ikke-tidligere-perioder er av mens vedtaket i den nye
- * vurderingen fattes, slik at årsavregningen kommer fra jobben og ikke fra vedtaket
- * (OppretteÅrsavregningVedEndring, MELOSYS-8353).
+ * Togglen melosys.faktureringskomponenten.ikke-tidligere-perioder er av mens behandlingene fylles
+ * ut. Med togglen på beregnes trygdeavgift bare fra inneværende år, så menybehandlingen ville ikke
+ * fått avgift for forrige år. Den er også av når vedtaket i den nye vurderingen fattes, slik at
+ * årsavregningen kommer fra jobben og ikke fra vedtaket (OppretteÅrsavregningVedEndring, MELOSYS-8353).
  */
 
 const PERIODE = TestPeriods.previousYearPeriod;
@@ -213,7 +214,7 @@ async function gåFraTrygdeavgiftTilVedtak(page: Page): Promise<void> {
 }
 
 test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)', () => {
-    test('behandling avsluttet fra behandlingsmenyen gir ingen årsavregning, vedtak i ny vurdering gir', async ({
+    test('behandling avsluttet fra behandlingsmenyen gir ingen årsavregning, men vedtak i ny vurdering gir årsavregning', async ({
         page,
         request,
     }) => {
@@ -284,11 +285,10 @@ test.describe('Årsavregning ser bort fra behandling uten vedtak (MELOSYS-8332)'
         );
         await hovedside.goto();
         await page.getByRole('link', {name: 'TRIVIELL KARAFFEL -'}).first().click();
-        await gåFraTrygdeavgiftTilVedtak(page);
-
+        await page.waitForURL(/behandlingID=/);
         const nyVurderingId = new URL(page.url()).searchParams.get('behandlingID');
-        expect(nyVurderingId, 'behandlingID skal stå i URL-en').not.toBeNull();
-        expect(nyVurderingId).not.toBe(menybehandlingId);
+        expect(nyVurderingId, 'Lenken skal åpne den nye vurderingen, ikke menybehandlingen').not.toBe(menybehandlingId);
+        await gåFraTrygdeavgiftTilVedtak(page);
 
         await runAndWaitForProcessInstances(
             page.request,
