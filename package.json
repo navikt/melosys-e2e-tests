@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "dotenv": "^17.2.3",
-    "oracledb": "^6.3.0",
+    "oracledb": "^26.0.0",
     "pg": "^8.18.0"
   }
 }
