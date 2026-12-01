@@ -325,6 +325,39 @@ export class EuEosBehandlingPage extends BasePage {
     console.log('✅ Valgte: Ulønnet arbeid');
   }
 
+  /** Yrkesaktivitet ved utsending: selvstendig næringsvirksomhet gir vurdering etter artikkel 12.2 */
+  async velgSelvstendigNæringsvirksomhet(): Promise<void> {
+    const radio = this.page.getByRole('radio', { name: 'Selvstendig næringsvirksomhet', exact: true });
+    await radio.waitFor({ state: 'visible' });
+    await radio.check();
+    console.log('✅ Valgte: Selvstendig næringsvirksomhet');
+  }
+
+  /**
+   * Velg bestemmelse ved innvilgelse eller anmodning i vurderingen av artikkel 12.
+   * Kan bare velges når Storbritannia er eneste arbeidsland; ellers er bestemmelsen satt.
+   *
+   * @param bestemmelse - Synlig tekst, f.eks. EU_EOS_LOVVALG.KONV_STORBRITANNIA_ART_14_1
+   */
+  async velgBestemmelse(bestemmelse: string): Promise<void> {
+    await this.page.getByRole('combobox', { name: 'Velg bestemmelse' }).selectOption({ label: bestemmelse });
+    console.log(`✅ Valgte bestemmelse: ${bestemmelse}`);
+  }
+
+  /**
+   * Forkort lovvalgsperioden i periodesteget
+   *
+   * @param sluttdato - Ny sluttdato på formatet DD.MM.YYYY
+   */
+  async forkortLovvalgsperiode(sluttdato: string): Promise<void> {
+    const aktivtSteg = this.page.locator('.stegFane--aktiv');
+    await aktivtSteg.getByRole('checkbox', { name: 'Lovvalget innvilges for en kortere periode' }).check();
+    const felt = aktivtSteg.getByRole('textbox', { name: 'Sluttdato' });
+    await felt.fill(sluttdato);
+    await felt.press('Tab');
+    console.log(`✅ Forkortet lovvalgsperioden til ${sluttdato}`);
+  }
+
   /**
    * Svar "Ja" på første synlige spørsmål
    * Brukes når det bare er ett spørsmål på siden

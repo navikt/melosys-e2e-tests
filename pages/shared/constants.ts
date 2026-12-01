@@ -46,6 +46,7 @@ export const BEHANDLINGSTEMA = {
   YRKESAKTIV: 'YRKESAKTIV',
   SELVSTENDIG: 'SELVSTENDIG',
   UTSENDT_ARBEIDSTAKER: 'UTSENDT_ARBEIDSTAKER',
+  UTSENDT_SELVSTENDIG: 'UTSENDT_SELVSTENDIG',
   ARBEID_FLERE_LAND: 'ARBEID_FLERE_LAND',
   ARBEID_TJENESTEPERSON_ELLER_FLY: 'ARBEID_TJENESTEPERSON_ELLER_FLY',
   ARBEID_KUN_NORGE: 'ARBEID_KUN_NORGE',
@@ -117,6 +118,8 @@ export const EU_EOS_LAND = {
   // Ikke-EESSI-land som brukes i arbeid-i-flere-land-saker
   FAROEYENE: 'Færøyene',
   GRONLAND: 'Grønland',
+  // Gir bestemmelser etter konvensjonen mellom EFTA og Storbritannia. Ingen mottakerinstitusjon i mocken.
+  STORBRITANNIA: 'Storbritannia',
 } as const;
 
 // EU/EØS lovvalgsbestemmelser (synlig tekst i lovvalgssteget)
@@ -132,6 +135,11 @@ export const EU_EOS_LOVVALG = {
   ART_13_2_B: 'Rfo. 883/2004 art.13(2)(b)',
   ART_13_3: 'Rfo. 883/2004 art.13(3)',
   ART_13_4: 'Rfo. 883/2004 art.13(4)',
+  // Utsending, artikkel 12 og konvensjonen med Storbritannia art. 14 (vises som tekst i periodesteget)
+  ART_12_1: 'Rfo. 883/2004 art.12(1)',
+  ART_12_2: 'Rfo. 883/2004 art.12(2)',
+  KONV_STORBRITANNIA_ART_14_1: 'Konv. EFTA Storbritannia art. 14 nr. 1 – Utsendt arbeidstaker',
+  KONV_STORBRITANNIA_ART_14_2: 'Konv. EFTA Storbritannia art. 14 nr. 2 – Utsendt næringsdrivende',
 } as const;
 
 // POPP-kilde-enum (verbatim — slik POPP-API leverer dem, jf. MELOSYS-8073).
