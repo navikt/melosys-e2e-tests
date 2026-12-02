@@ -1077,14 +1077,32 @@ jobs:
           echo "🐳 Pre-pulling Docker images to avoid timeout during compose up..."
           # En bar `wait` returnerer 0 selv om en pull feilet. Da stoppet en manglende tag
           # først i compose up, to minutter senere, under overskriften «Stacken startet ikke».
-          failed="$RUNNER_TEMP/pull-failed"
-          : > "$failed"
-          # Ett nytt forsøk: før dette hentet compose up et image som feilet her på nytt,
-          # så en kortvarig registerfeil felte ikke kjøringen.
+          missing="$RUNNER_TEMP/pull-missing"
+          unavailable="$RUNNER_TEMP/pull-unavailable"
+          : > "$missing"
+          : > "$unavailable"
+          # En tag som ikke finnes (manifest unknown / not found) prøves ikke på nytt.
+          # Andre feil (503, EOF, tidsavbrudd) er registeret som svikter, og prøves fire
+          # ganger over vel halvannet minutt: run 46936812961 feilet to forsøk mot ghcr.io
+          # under en GitHub-hendelse, og meldingen sa feilaktig at taggen ikke var pushet.
           pull() {
-            docker pull --platform linux/amd64 "$1" \
-              || { sleep 10; docker pull --platform linux/amd64 "$1"; } \
-              || echo "$1" >> "$failed"
+            local img="$1" err delay
+            err=$(mktemp -p "$RUNNER_TEMP" pull-err.XXXXXX)
+            for delay in 10 30 60 0; do
+              if docker pull --platform linux/amd64 "$img" 2>"$err"; then
+                return 0
+              fi
+              cat "$err" >&2
+              if grep -qiE 'manifest unknown|not found' "$err"; then
+                echo "$img" >> "$missing"
+                return 0
+              fi
+              if [ "$delay" -gt 0 ]; then
+                echo "⏳ $img: registerfeil, nytt forsøk om ${delay}s" >&2
+                sleep "$delay"
+              fi
+            done
+            echo "$img" >> "$unavailable"
           }
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-api:${{ needs.plan.outputs.melosys_api_tag }} &
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-web:${{ needs.plan.outputs.melosys_web_tag }} &
@@ -1110,15 +1128,26 @@ jobs:
             pull ghcr.io/nais/wonderwall:${{ needs.plan.outputs.wonderwall_tag }} &
           fi
           wait
-          if [ -s "$failed" ]; then
+          if [ -s "$missing" ] || [ -s "$unavailable" ]; then
             {
               echo "## ❌ Image kunne ikke hentes"
               echo ""
-              echo "Stacken ble ikke startet. Mangler en commit-tag (ikke \`latest\`), er den trolig ikke pushet. Ved repository_dispatch betyr det som regel at bygget i kilderepoet feilet."
-              echo ""
-              sed 's/^/- `/; s/$/`/' "$failed"
+              echo "Stacken ble ikke startet."
+              if [ -s "$missing" ]; then
+                echo ""
+                echo "**Taggen finnes ikke i registeret.** Mangler en commit-tag (ikke \`latest\`), er den trolig ikke pushet. Ved repository_dispatch betyr det som regel at bygget i kilderepoet feilet."
+                echo ""
+                sed 's/^/- `/; s/$/`/' "$missing"
+              fi
+              if [ -s "$unavailable" ]; then
+                echo ""
+                echo "**Registeret svarte ikke** (503, avbrutt nedlasting eller tidsavbrudd) etter fire forsøk. Taggen finnes trolig. Sjekk https://www.githubstatus.com når imaget ligger på ghcr.io, og kjør de feilede jobbene på nytt: \`gh run rerun ${{ github.run_id }} --repo ${{ github.repository }} --failed\`."
+                echo ""
+                sed 's/^/- `/; s/$/`/' "$unavailable"
+              fi
             } | tee -a "$GITHUB_STEP_SUMMARY"
-            while read -r img; do echo "::error::Kunne ikke hente $img"; done < "$failed"
+            while read -r img; do echo "::error::Taggen finnes ikke: $img"; done < "$missing"
+            while read -r img; do echo "::error::Registeret svarte ikke: $img"; done < "$unavailable"
             exit 1
           fi
           echo "✅ All images pre-pulled successfully"
