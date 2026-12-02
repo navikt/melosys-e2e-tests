@@ -1083,26 +1083,29 @@ jobs:
           : > "$missing"
           : > "$permanent"
           : > "$unavailable"
-          # Tre utfall prøves ikke på nytt: en tag som ikke finnes (manifestet, ikke et lag,
+          # To utfall prøves ikke på nytt: en tag som ikke finnes (manifestet, ikke et lag,
           # gir «not found»), og feil som ikke går over av seg selv (tilgang, plattform,
-          # full disk). Andre feil (503, EOF, tidsavbrudd) er registeret som svikter og får
-          # fire forsøk over vel halvannet minutt: run 46936812961 feilet to forsøk mot
-          # ghcr.io under en GitHub-hendelse, og meldingen sa feilaktig at taggen ikke var pushet.
+          # full disk). Andre feil (503, 401 fra token-endepunktet, EOF, tidsavbrudd) er
+          # registeret som svikter og får fire forsøk over vel halvannet minutt: run
+          # 46936812961 feilet to forsøk mot ghcr.io under en GitHub-hendelse, og meldingen
+          # sa feilaktig at taggen ikke var pushet. Varige feil sjekkes først, fordi
+          # containerd avslutter også plattformfeilen med «: not found».
           # Hver linje i filene er «image<TAB>siste feillinje».
           pull() {
             local img="$1" err delay
             err=$(mktemp -p "$RUNNER_TEMP" pull-err.XXXXXX)
+            record() { printf '%s\t%s\n' "$img" "$(grep -v '^[[:space:]]*$' "$err" | tail -n1)" >> "$1"; }
             for delay in 10 30 60 0; do
               if docker pull --platform linux/amd64 "$img" 2>"$err"; then
                 return 0
               fi
               cat "$err" >&2
-              if grep -qiE 'manifest unknown|manifest for .* not found|failed to resolve reference .*: not found$' "$err"; then
-                printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$missing"
+              if grep -qiE 'no matching manifest|no space left on device|Permission ".*" denied|pull access denied|requested access to the resource is denied' "$err"; then
+                record "$permanent"
                 return 0
               fi
-              if grep -qiE 'denied|unauthorized|no matching manifest|no space left on device' "$err"; then
-                printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$permanent"
+              if grep -qiE 'manifest unknown|manifest for .* not found|failed to resolve reference .*: not found$' "$err"; then
+                record "$missing"
                 return 0
               fi
               if [ "$delay" -gt 0 ]; then
@@ -1110,7 +1113,7 @@ jobs:
                 sleep "$delay"
               fi
             done
-            printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$unavailable"
+            record "$unavailable"
           }
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-api:${{ needs.plan.outputs.melosys_api_tag }} &
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-web:${{ needs.plan.outputs.melosys_web_tag }} &
