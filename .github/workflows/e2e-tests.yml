@@ -1077,14 +1077,41 @@ jobs:
           echo "🐳 Pre-pulling Docker images to avoid timeout during compose up..."
           # En bar `wait` returnerer 0 selv om en pull feilet. Da stoppet en manglende tag
           # først i compose up, to minutter senere, under overskriften «Stacken startet ikke».
-          failed="$RUNNER_TEMP/pull-failed"
-          : > "$failed"
-          # Ett nytt forsøk: før dette hentet compose up et image som feilet her på nytt,
-          # så en kortvarig registerfeil felte ikke kjøringen.
+          missing="$RUNNER_TEMP/pull-missing"
+          unavailable="$RUNNER_TEMP/pull-unavailable"
+          other="$RUNNER_TEMP/pull-other"
+          : > "$missing"
+          : > "$unavailable"
+          : > "$other"
+          # Bare en tag som ikke finnes prøves ikke på nytt (manifestet, ikke et lag, gir
+          # «not found»). Alt annet får fire forsøk over vel halvannet minutt, og merkes
+          # «registeret svarte ikke» bare når feilen er 5xx, EOF, tidsavbrudd eller
+          # throttling. Resten vises med Docker-meldingen, uten gjetning om årsaken: run
+          # 46936812961 feilet to forsøk mot ghcr.io under en GitHub-hendelse og ble
+          # rapportert som ikke pushet tag, og tilgangs- og plattformfeil er formulert ulikt
+          # i GAR, ghcr og Docker Hub. Hver linje i filene er «image<TAB>siste feillinje».
           pull() {
-            docker pull --platform linux/amd64 "$1" \
-              || { sleep 10; docker pull --platform linux/amd64 "$1"; } \
-              || echo "$1" >> "$failed"
+            local img="$1" err delay bucket
+            err=$(mktemp -p "$RUNNER_TEMP" pull-err.XXXXXX)
+            for delay in 10 30 60 0; do
+              if docker pull --platform linux/amd64 "$img" 2>"$err"; then
+                return 0
+              fi
+              cat "$err" >&2
+              if grep -qiE 'manifest unknown|failed to resolve reference .*: not found$' "$err"; then
+                bucket="$missing"
+                break
+              fi
+              bucket="$other"
+              if grep -qiE 'service unavailable|bad gateway|internal server error|timeout|timed out|: EOF$|connection reset|connection refused|toomanyrequests|too many requests' "$err"; then
+                bucket="$unavailable"
+              fi
+              if [ "$delay" -gt 0 ]; then
+                echo "⏳ $img: feil ved henting, nytt forsøk om ${delay}s" >&2
+                sleep "$delay"
+              fi
+            done
+            printf '%s\t%s\n' "$img" "$(grep -v '^[[:space:]]*$' "$err" | tail -n1)" >> "$bucket"
           }
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-api:${{ needs.plan.outputs.melosys_api_tag }} &
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-web:${{ needs.plan.outputs.melosys_web_tag }} &
@@ -1110,15 +1137,34 @@ jobs:
             pull ghcr.io/nais/wonderwall:${{ needs.plan.outputs.wonderwall_tag }} &
           fi
           wait
-          if [ -s "$failed" ]; then
+          if [ -s "$missing" ] || [ -s "$unavailable" ] || [ -s "$other" ]; then
+            list() { while IFS=$'\t' read -r img msg; do echo "- \`$img\`: $msg"; done < "$1"; }
             {
               echo "## ❌ Image kunne ikke hentes"
               echo ""
-              echo "Stacken ble ikke startet. Mangler en commit-tag (ikke \`latest\`), er den trolig ikke pushet. Ved repository_dispatch betyr det som regel at bygget i kilderepoet feilet."
-              echo ""
-              sed 's/^/- `/; s/$/`/' "$failed"
+              echo "Stacken ble ikke startet."
+              if [ -s "$missing" ]; then
+                echo ""
+                echo "**Taggen finnes ikke i registeret.** Mangler en commit-tag (ikke \`latest\`), er den trolig ikke pushet. Ved repository_dispatch betyr det som regel at bygget i kilderepoet feilet."
+                echo ""
+                list "$missing"
+              fi
+              if [ -s "$unavailable" ]; then
+                echo ""
+                echo "**Registeret svarte ikke** (5xx, avbrutt nedlasting, tidsavbrudd eller throttling) etter fire forsøk. Taggen finnes trolig. Sjekk https://www.githubstatus.com når imaget ligger på ghcr.io, og kjør de feilede jobbene på nytt: \`gh run rerun ${{ github.run_id }} --repo ${{ github.repository }} --failed\`."
+                echo ""
+                list "$unavailable"
+              fi
+              if [ -s "$other" ]; then
+                echo ""
+                echo "**Annen feil** etter fire forsøk, for eksempel tilgang, innlogging eller plattform. Se feilmeldingen."
+                echo ""
+                list "$other"
+              fi
             } | tee -a "$GITHUB_STEP_SUMMARY"
-            while read -r img; do echo "::error::Kunne ikke hente $img"; done < "$failed"
+            cut -f1 "$missing" | while read -r img; do echo "::error::Taggen finnes ikke: $img"; done
+            cut -f1 "$unavailable" | while read -r img; do echo "::error::Registeret svarte ikke: $img"; done
+            cut -f1 "$other" | while read -r img; do echo "::error::Kunne ikke hente $img (se feilmeldingen)"; done
             exit 1
           fi
           echo "✅ All images pre-pulled successfully"

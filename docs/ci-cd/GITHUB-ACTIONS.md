@@ -458,6 +458,7 @@ All 15 images are downloaded simultaneously (not sequentially):
 - 5x faster than sequential pulls
 - Explicit platform selection ensures correct architecture
 - Better error messages if image missing
+- Only a tag that doesn't exist fails without a retry; every other error gets up to four attempts. The summary separates missing tags, registry outages (5xx, EOF, timeouts, throttling) and other errors, and shows the last error line per image, so a GitHub/ghcr.io outage isn't reported as an unpushed tag
 
 ### 2. Platform Specification
 
