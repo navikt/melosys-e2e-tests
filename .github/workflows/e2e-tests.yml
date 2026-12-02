@@ -1078,13 +1078,17 @@ jobs:
           # En bar `wait` returnerer 0 selv om en pull feilet. Da stoppet en manglende tag
           # først i compose up, to minutter senere, under overskriften «Stacken startet ikke».
           missing="$RUNNER_TEMP/pull-missing"
+          permanent="$RUNNER_TEMP/pull-permanent"
           unavailable="$RUNNER_TEMP/pull-unavailable"
           : > "$missing"
+          : > "$permanent"
           : > "$unavailable"
-          # En tag som ikke finnes (manifest unknown / not found) prøves ikke på nytt.
-          # Andre feil (503, EOF, tidsavbrudd) er registeret som svikter, og prøves fire
-          # ganger over vel halvannet minutt: run 46936812961 feilet to forsøk mot ghcr.io
-          # under en GitHub-hendelse, og meldingen sa feilaktig at taggen ikke var pushet.
+          # Tre utfall prøves ikke på nytt: en tag som ikke finnes (manifestet, ikke et lag,
+          # gir «not found»), og feil som ikke går over av seg selv (tilgang, plattform,
+          # full disk). Andre feil (503, EOF, tidsavbrudd) er registeret som svikter og får
+          # fire forsøk over vel halvannet minutt: run 46936812961 feilet to forsøk mot
+          # ghcr.io under en GitHub-hendelse, og meldingen sa feilaktig at taggen ikke var pushet.
+          # Hver linje i filene er «image<TAB>siste feillinje».
           pull() {
             local img="$1" err delay
             err=$(mktemp -p "$RUNNER_TEMP" pull-err.XXXXXX)
@@ -1093,8 +1097,12 @@ jobs:
                 return 0
               fi
               cat "$err" >&2
-              if grep -qiE 'manifest unknown|not found' "$err"; then
-                echo "$img" >> "$missing"
+              if grep -qiE 'manifest unknown|manifest for .* not found|failed to resolve reference .*: not found$' "$err"; then
+                printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$missing"
+                return 0
+              fi
+              if grep -qiE 'denied|unauthorized|no matching manifest|no space left on device' "$err"; then
+                printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$permanent"
                 return 0
               fi
               if [ "$delay" -gt 0 ]; then
@@ -1102,7 +1110,7 @@ jobs:
                 sleep "$delay"
               fi
             done
-            echo "$img" >> "$unavailable"
+            printf '%s\t%s\n' "$img" "$(tail -n1 "$err")" >> "$unavailable"
           }
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-api:${{ needs.plan.outputs.melosys_api_tag }} &
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-web:${{ needs.plan.outputs.melosys_web_tag }} &
@@ -1128,7 +1136,8 @@ jobs:
             pull ghcr.io/nais/wonderwall:${{ needs.plan.outputs.wonderwall_tag }} &
           fi
           wait
-          if [ -s "$missing" ] || [ -s "$unavailable" ]; then
+          if [ -s "$missing" ] || [ -s "$permanent" ] || [ -s "$unavailable" ]; then
+            list() { while IFS=$'\t' read -r img msg; do echo "- \`$img\`: $msg"; done < "$1"; }
             {
               echo "## ❌ Image kunne ikke hentes"
               echo ""
@@ -1137,17 +1146,24 @@ jobs:
                 echo ""
                 echo "**Taggen finnes ikke i registeret.** Mangler en commit-tag (ikke \`latest\`), er den trolig ikke pushet. Ved repository_dispatch betyr det som regel at bygget i kilderepoet feilet."
                 echo ""
-                sed 's/^/- `/; s/$/`/' "$missing"
+                list "$missing"
+              fi
+              if [ -s "$permanent" ]; then
+                echo ""
+                echo "**Feil som ikke går over ved nytt forsøk** (tilgang, plattform eller diskplass). Se feilmeldingen."
+                echo ""
+                list "$permanent"
               fi
               if [ -s "$unavailable" ]; then
                 echo ""
                 echo "**Registeret svarte ikke** (503, avbrutt nedlasting eller tidsavbrudd) etter fire forsøk. Taggen finnes trolig. Sjekk https://www.githubstatus.com når imaget ligger på ghcr.io, og kjør de feilede jobbene på nytt: \`gh run rerun ${{ github.run_id }} --repo ${{ github.repository }} --failed\`."
                 echo ""
-                sed 's/^/- `/; s/$/`/' "$unavailable"
+                list "$unavailable"
               fi
             } | tee -a "$GITHUB_STEP_SUMMARY"
-            while read -r img; do echo "::error::Taggen finnes ikke: $img"; done < "$missing"
-            while read -r img; do echo "::error::Registeret svarte ikke: $img"; done < "$unavailable"
+            cut -f1 "$missing" | while read -r img; do echo "::error::Taggen finnes ikke: $img"; done
+            cut -f1 "$permanent" | while read -r img; do echo "::error::Kan ikke hentes: $img"; done
+            cut -f1 "$unavailable" | while read -r img; do echo "::error::Registeret svarte ikke: $img"; done
             exit 1
           fi
           echo "✅ All images pre-pulled successfully"
