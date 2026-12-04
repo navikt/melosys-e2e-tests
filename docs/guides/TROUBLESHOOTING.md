@@ -466,7 +466,7 @@ Check workflow logs for:
 
 **1. Increase timeout:** the startup deadline is the 200 s check in the «Wait for services to be healthy» step of `.github/workflows/e2e-tests.yml`, not the job's `timeout-minutes`.
 
-**2. Check the runner:** the shards run on `ubuntu-latest-4-cores` (4 cores, 16 GB) by default. Try `-f runner=ubuntu-latest-8-cores` for more headroom. A run started with `-f runner=ubuntu-latest` (and without `collect_coverage`) gets only 2 cores and 8 GB, since the repo is private. Don't hard-code `runs-on`: the plan job picks the runner, and the heap caps depend on it.
+**2. Use 8-core runner:** start the run with `-f runner=ubuntu-latest-8-cores`. Don't hard-code `runs-on`: the plan job picks the runner, and the heap caps depend on it.
 
 **3. Check health check logic:**
 Services must respond:
