@@ -1031,7 +1031,7 @@ jobs:
 
       - name: Set up JDK 21 for melosys-api coverage build
         if: inputs.collect_coverage
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
