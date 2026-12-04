@@ -64,7 +64,7 @@ jobs:
       matrix: ${{ steps.input.outputs.matrix }}
       leder: ${{ steps.input.outputs.leder }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Les input
@@ -108,7 +108,7 @@ jobs:
       group: ${{ inputs.dry_run && format('e2e-pins-prove-{0}', github.run_id) || 'e2e-pins-variabel' }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Login to NAIS registry
