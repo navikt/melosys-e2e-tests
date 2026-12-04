@@ -58,7 +58,7 @@ jobs:
           echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
 
       - name: Download test artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           run-id: ${{ steps.run-id.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}

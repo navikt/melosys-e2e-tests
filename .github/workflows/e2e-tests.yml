@@ -2450,7 +2450,7 @@ jobs:
       # Før pnpm install: feiler den, skal «Avgjør status» melde at rapporten mangler, ikke shardene.
       # En shard som feilet før testene, har ingen blob. «Avgjør status» melder hvilke som mangler.
       - name: Hent blob-rapportene
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: blob-report-shard-*
@@ -2458,7 +2458,7 @@ jobs:
           path: all-blob-reports
 
       - name: Hent test-summary fra shardene
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: test-summary-shard-*
@@ -2698,7 +2698,7 @@ jobs:
       SLACK_USER_MAPPING: ${{ secrets.SLACK_USER_MAPPING }}
     steps:
       - name: Download test-summary artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: test-summary
