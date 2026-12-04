@@ -5,24 +5,10 @@ name: Test Quality
 
 on:
   pull_request:
-    paths: &paths
-      - 'tests/**'
-      - 'pages/**'
-      - 'lib/**'
-      - 'scripts/**'
-      - 'reporters/**'
-      - 'helpers/**'
-      - 'fixtures/**'
-      - 'atdd/**'
-      - 'recording/**'
-      - 'types.d.ts'
-      - 'tsconfig.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/test-quality.yml'
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
-    paths: *paths
 
 permissions:
   contents: read
