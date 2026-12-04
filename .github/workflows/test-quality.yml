@@ -1,20 +1,28 @@
 name: Test Quality
 
-# Lett guardrail mot grønn-men-meningsløs e2e-test (jf. e2e-audit 2026-06-08).
-# Ren Node, ingen docker-stack — kjører på sekunder.
+# Lett guardrail mot grønn-men-meningsløs e2e-test (jf. e2e-audit 2026-06-08),
+# pluss typesjekk og enhetstestene i lib/. Ingen docker-stack.
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - 'tests/**'
       - 'pages/**'
-      - 'scripts/check-vacuous-tests.mjs'
+      - 'lib/**'
+      - 'scripts/**'
+      - 'reporters/**'
+      - 'helpers/**'
+      - 'fixtures/**'
+      - 'atdd/**'
+      - 'recording/**'
+      - 'types.d.ts'
+      - 'tsconfig.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/test-quality.yml'
   push:
     branches: [main]
-    paths:
-      - 'tests/**'
-      - 'pages/**'
-      - 'scripts/check-vacuous-tests.mjs'
+    paths: *paths
 
 permissions:
   contents: read
@@ -22,6 +30,7 @@ permissions:
 jobs:
   check-vacuous-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,3 +38,20 @@ jobs:
           node-version: 20
       - name: Sjekk for expect(true) og svelge-catcher
         run: node scripts/check-vacuous-tests.mjs
+
+  typecheck-og-enhetstester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+      - name: Installer avhengigheter
+        run: pnpm install --frozen-lockfile
+      - name: Typesjekk
+        run: pnpm run typecheck
+      - name: Enhetstester
+        run: pnpm run test:unit
