@@ -164,7 +164,7 @@ jobs:
       wonderwall_tag: ${{ steps.pin.outputs.wonderwall_tag }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Startregelen for pinner i E2E_PINS leter etter e2e-PR-en i historikken. Med
           # standarddybden 1 ser den bare HEAD.
@@ -918,7 +918,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Heap-tak på 4 kjerner eller mindre
         if: needs.plan.outputs.runner == 'ubuntu-latest' || needs.plan.outputs.runner == 'ubuntu-latest-4-cores'
@@ -1023,7 +1023,7 @@ jobs:
 
       - name: Checkout melosys-api for coverage report generation
         if: inputs.collect_coverage
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: navikt/melosys-api
           path: melosys-api
@@ -2445,7 +2445,7 @@ jobs:
       SHARD_COUNT: ${{ needs.plan.outputs.shard_count }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Før pnpm install: feiler den, skal «Avgjør status» melde at rapporten mangler, ikke shardene.
       # En shard som feilet før testene, har ingen blob. «Avgjør status» melder hvilke som mangler.
