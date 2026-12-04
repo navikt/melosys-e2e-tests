@@ -33,7 +33,7 @@ jobs:
           # affected-tests.mjs trenger merge-basen mellom base_sha og head_sha.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '20'
 
