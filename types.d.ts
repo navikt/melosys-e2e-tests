@@ -13,6 +13,8 @@ declare module 'oracledb' {
       connectString: string;
     }): Promise<oracledb.Connection>;
     OUT_FORMAT_OBJECT: number;
+    CLOB: number;
+    fetchAsString: number[];
   }
 
   const oracledb: OracleDB;

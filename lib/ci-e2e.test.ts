@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -70,7 +71,7 @@ function lagRepo(main: Filer, endringer: Filer = {}, ucommittet: Filer = {}) {
   const bin = join(rot, 'bin');
   mkdirSync(arbeid);
   mkdirSync(bin);
-  git(rot, 'init', '-q', '--bare', origin);
+  git(rot, 'init', '-q', '--bare', '-b', 'main', origin);
   git(arbeid, 'init', '-q', '-b', 'main');
   git(arbeid, 'config', 'user.email', 'test@test');
   git(arbeid, 'config', 'user.name', 'test');
@@ -121,8 +122,11 @@ function lagRepo(main: Filer, endringer: Filer = {}, ucommittet: Filer = {}) {
         env,
         encoding: 'utf8',
       }),
-    affectedViaSymlink: (...a: string[]) =>
-      spawnSync('node', [join(arbeid, 'scripts/affected-tests.mjs'), ...a], { cwd: arbeid, env, encoding: 'utf8' }),
+    affectedViaSymlink: (...a: string[]) => {
+      const lenke = join(rot, 'lenke');
+      if (!existsSync(lenke)) symlinkSync(realpathSync(arbeid), lenke);
+      return spawnSync('node', [join(lenke, 'scripts/affected-tests.mjs'), ...a], { cwd: lenke, env, encoding: 'utf8' });
+    },
     ghKall: (): string[][] =>
       existsSync(logg) ? readFileSync(logg, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [],
   };
@@ -279,7 +283,6 @@ for (const [navn, mappe, sti] of STIER) {
 
 test('affected-tests skriver resultatet også når skriptet startes via en symlinket sti', () => {
   const repo = lagRepo(TO_SPECS);
-  assert.notEqual(repo.arbeid, realpathSync(repo.arbeid), 'forutsetter at tmpdir går via en symlink');
   const r = repo.affectedViaSymlink('--changed', 'helpers/bare-b.ts');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'b\\.spec\\.ts', r.stderr);

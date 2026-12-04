@@ -152,7 +152,7 @@ export class PgDatabaseHelper {
             }
           } catch (error) {
             if (!silent) {
-              console.log(`⚠️  Could not count ${tableName}: ${error.message || error}`);
+              console.log(`⚠️  Could not count ${tableName}: ${error instanceof Error ? error.message : error}`);
             }
           }
         }
@@ -205,7 +205,7 @@ export class PgDatabaseHelper {
           tablesWithData.push({ name: tableName, count });
         }
       } catch (error) {
-        console.log(`⚠️  Could not query ${tableName}: ${error.message || error}`);
+        console.log(`⚠️  Could not query ${tableName}: ${error instanceof Error ? error.message : error}`);
       }
     }
 

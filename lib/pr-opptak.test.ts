@@ -316,7 +316,7 @@ function lagRepo() {
   skriv('helpers/h.ts', 'export const h = 1;\n');
   skriv('tests/a.spec.ts', "import { h } from '../helpers/h';\n");
   for (const n of ['b', 'c', 'd', 'e']) skriv(`tests/${n}.spec.ts`, 'export {};\n');
-  git('init', '-q');
+  git('init', '-q', '-b', 'main');
   git('add', '.');
   git('commit', '-qm', 'start');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
