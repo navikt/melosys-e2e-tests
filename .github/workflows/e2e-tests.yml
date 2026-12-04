@@ -87,14 +87,14 @@ on:
         type: number
         default: 6
       runner:
-        description: 'Runner for shard-jobbene. Repoet er privat, og der har ubuntu-latest bare 2 kjerner og 8 GB, mindre enn stacken bruker (ca. 9 GB). Standard er ubuntu-latest-4-cores (4 kjerner, 16 GB, som ubuntu-latest hadde mens repoet var offentlig). ubuntu-latest og ubuntu-latest-4-cores får heap-tak (docker-compose.liten-runner.yml). collect_coverage kjører alltid på 8 kjerner.'
+        description: 'Runner for shard-jobbene. ubuntu-latest er gratis (repoet er offentlig) og har 4 kjerner og 16 GB. ubuntu-latest-4-cores har samme størrelse, men koster. ubuntu-latest og ubuntu-latest-4-cores får heap-tak (docker-compose.liten-runner.yml). collect_coverage kjører alltid på 8 kjerner.'
         required: false
         type: choice
         options:
-          - ubuntu-latest-4-cores
-          - ubuntu-latest-8-cores
           - ubuntu-latest
-        default: ubuntu-latest-4-cores
+          - ubuntu-latest-8-cores
+          - ubuntu-latest-4-cores
+        default: ubuntu-latest
 
   # Kalles fra «E2E før merge» (e2e-for-merge.yml) når en PR står i merge queue.
   # Inputene som ikke er deklarert her, er tomme ved kall og gir samme oppførsel som standardverdiene.
@@ -770,10 +770,10 @@ jobs:
           RUN_BDD: ${{ inputs.run_bdd == true }}
           COLLECT_COVERAGE: ${{ inputs.collect_coverage == true }}
         # repository_dispatch og workflow_call har ingen shards- eller runner-input og får
-        # standardverdiene: 6 shards på ubuntu-latest-4-cores. shard-plan.mjs gir færre når
+        # standardverdiene: 6 shards på gratis ubuntu-latest. shard-plan.mjs gir færre når
         # utvalget er lite (se MIN_SHARD_MS).
         run: |
-          runner="${INPUT_RUNNER:-ubuntu-latest-4-cores}"
+          runner="${INPUT_RUNNER:-ubuntu-latest}"
           # Dekningsbygget av melosys-api er bare prøvd på 8 kjerner.
           if [ "$COLLECT_COVERAGE" = "true" ] && [ "$runner" != "ubuntu-latest-8-cores" ]; then
             echo "::notice::collect_coverage kjører på ubuntu-latest-8-cores"

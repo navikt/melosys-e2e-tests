@@ -40,7 +40,7 @@ Krever en PR i et service-repo nye e2e-tester, går begge PR-ene gjennom køene 
 
 Treet er nøkkelen, ikke SHA-en: merge-refen på PR-en, commiten i køen og commiten på master har samme tree når koden er den samme. Markøren sparer bare e2e-kjøringen; den gjør aldri et PR-image til et image som deployes.
 
-Kalleren sender `service`, `image` (GAR-sti uten tag), `tag` (commit-SHA-en imaget er bygget fra) og fra merge queue `queue_ref`. Den gir `permissions: { id-token: write, contents: read }` og sender enten app-en Melosys CI, med `melosys_ci_client_id` under `with:` og `MELOSYS_CI_PRIVATE_KEY` under `secrets:`, eller `E2E_TRIGGER_PAT` under `secrets:`. Begge trenger Actions: read and write på dette repoet. Repoet er privat, så kallerens `github.token` ser ikke kjøringene her; lesing mot dette repoet går med app-tokenet eller PAT-en. `github.token` brukes bare mot kallerrepoet (tree-oppslaget og køoppføringen). Med app-en henter gaten egne token for ventingen og avbrytingen, fordi et app-token varer én time. Gaten gir tilbake outputs `hit`, `tree` og `run_id` (ID-en til «E2E Tests», tom ved treff).
+Kalleren sender `service`, `image` (GAR-sti uten tag), `tag` (commit-SHA-en imaget er bygget fra) og fra merge queue `queue_ref`. Den gir `permissions: { id-token: write, contents: read }` og sender enten app-en Melosys CI, med `melosys_ci_client_id` under `with:` og `MELOSYS_CI_PRIVATE_KEY` under `secrets:`, eller `E2E_TRIGGER_PAT` under `secrets:`. Begge trenger Actions: read and write på dette repoet. Kjøringene her leses også med app-tokenet eller PAT-en; `github.token` brukes bare mot kallerrepoet (tree-oppslaget og køoppføringen). Med app-en henter gaten egne token for ventingen og avbrytingen, fordi et app-token varer én time. Gaten gir tilbake outputs `hit`, `tree` og `run_id` (ID-en til «E2E Tests», tom ved treff).
 
 En gate-kjøring er `workflow_dispatch` på `main`, så GitHub viser dette repoets siste commit og app-en eller eieren av `E2E_TRIGGER_PAT` øverst på siden. Kilderepo, PR, PR-head og tree står i jobbsammendraget.
 
@@ -172,7 +172,7 @@ E2E Tests deler testene på 6 shards som standard, også når kjøringen startes
 
 - Shardene skal i snitt ha minst 5 minutter estimert testtid, fordi oppsettet av en stack tar rundt 4,5 minutter. Et lite utvalg, som de påvirkede testene i merge queue, kjører derfor på færre shards eller på én.
 - `run_bdd` og `collect_coverage` kjører alltid på én shard.
-- Shardene kjører på `ubuntu-latest-4-cores` (4 kjerner, 16 GB), med heap-tak på JVM-tjenestene fra `docker-compose.liten-runner.yml`. Det er samme størrelse som `ubuntu-latest` hadde mens repoet var offentlig. Privat har `ubuntu-latest` bare 2 kjerner og 8 GB, mindre enn stacken bruker (ca. 9 GB). Velg en annen runner med `-f runner=ubuntu-latest-8-cores` eller `-f runner=ubuntu-latest` på `gh workflow run`. `collect_coverage` kjører alltid på 8 kjerner.
+- Shardene kjører på gratis `ubuntu-latest` (4 kjerner, 16 GB; repoet er offentlig), med heap-tak på JVM-tjenestene fra `docker-compose.liten-runner.yml`. `collect_coverage` kjører alltid på `ubuntu-latest-8-cores`. Velg 8 kjerner selv med `-f runner=ubuntu-latest-8-cores` på `gh workflow run`.
 - Hver shard skriver minne, disk og minne per container til jobbsammendraget og jobbloggen (`scripts/ressurs-oversikt.sh`).
 - Velg antall selv med `SHARDS=` på make-målene, for eksempel `make ci SHARDS=1`, eller med `-f shards=N` på `gh workflow run`.
 
