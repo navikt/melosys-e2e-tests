@@ -643,7 +643,7 @@ Docker errors are attached to each test result:
 
 ### Runner Costs
 
-The shard jobs run on the free `ubuntu-latest` runner. Only `collect_coverage` and runs started with `-f runner=ubuntu-latest-8-cores` or `-f runner=ubuntu-latest-4-cores` use a paid runner. If the repo is made private again, `ubuntu-latest` drops to 2 cores and 8 GB, less than the stack uses, and the default must move to `ubuntu-latest-4-cores`, as in #416.
+The shard jobs run on the free `ubuntu-latest` runner. Only `collect_coverage` and runs started with `-f runner=ubuntu-latest-8-cores` or `-f runner=ubuntu-latest-4-cores` use a paid runner. If the repo is made private again, `ubuntu-latest` drops to 2 cores and 8 GB, less than the stack uses, and the default must move to `ubuntu-latest-4-cores`, as in [#416](https://github.com/navikt/melosys-e2e-tests/pull/416).
 
 ### Optimization Options
 

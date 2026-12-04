@@ -155,10 +155,10 @@ jobs:
       E2E_REPO: navikt/melosys-e2e-tests
       CORRELATION_ID: ${{ inputs.service }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      # melosys-e2e-tests er privat, så kallerens github.token ser verken
-      # kjøringene eller statusen deres. All lesing og skriving mot e2e-repoet går
-      # med app-tokenet (eller E2E_TRIGGER_PAT). Tokenet varer én time, så
-      # ventingen og avbrytingen henter hvert sitt.
+      # All lesing og skriving mot e2e-repoet går med app-tokenet (eller
+      # E2E_TRIGGER_PAT), samme token som starter og avbryter kjøringen. Det virker
+      # også hvis repoet blir privat igjen; da ser ikke kallerens github.token
+      # kjøringene. Tokenet varer én time, så ventingen og avbrytingen henter hvert sitt.
       - name: Hent app-token
         id: app-token
         if: inputs.melosys_ci_client_id != ''
