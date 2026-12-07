@@ -111,10 +111,10 @@ export class SoknadArbeidsgiverPage {
     arbeidstakerEtternavn?: string;
   }): Promise<string> {
     const page = this.page;
-    // Velg arbeidsgiver i Aksel-comboboxen (Altinn-tilganger). Filtrer på orgnr og velg treffet.
-    const arbeidsgiverCombo = page.getByRole('combobox', { name: /Velg arbeidsgiver/ });
-    await arbeidsgiverCombo.click();
-    await arbeidsgiverCombo.fill(opts.arbeidsgiverOrgnr);
+    // Velg arbeidsgiver i Aksel-comboboxen (Altinn-tilganger, underenheter gruppert under hovedenheten).
+    // Knappen åpner en liste med eget filterfelt. Filtrer på orgnr og velg treffet.
+    await page.getByRole('combobox', { name: /Velg arbeidsgiver/ }).click();
+    await page.getByRole('combobox', { name: 'Filtrer', exact: true }).fill(opts.arbeidsgiverOrgnr);
     await page.getByRole('option', { name: new RegExp(`\\(${opts.arbeidsgiverOrgnr}\\)`) }).click();
 
     if (opts.medFullmakt) {
