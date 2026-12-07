@@ -32,10 +32,10 @@
   "author": "NAV Melosys Team",
   "license": "MIT",
   "devDependencies": {
-    "@playwright/test": "^1.40.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^20.10.0",
     "@types/pg": "^8.16.0",
-    "playwright-bdd": "^8.5.0",
+    "playwright-bdd": "^9.2.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
     "unpdf": "^1.8.1"
