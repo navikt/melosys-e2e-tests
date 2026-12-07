@@ -421,6 +421,9 @@ export class UnleashHelper {
       // Periode- og trygdeavgiftssteg for EU/EØS utsendt arbeidstaker/selvstendig, artikkel 12 (MELOSYS-8426).
       // Av som standard slik at eldre art. 12-tester går gammel flyt; testene for ny flyt slår den på selv.
       { name: 'melosys.artikkel_12.forskuddsfakturering', enabled: false },
+      // Trygdeavgiftssteg for EU/EØS beslutning om norsk lovvalg (Norge utpekt i A003).
+      // Av som standard slik at eldre utpekingstester går gammel flyt; testene for ny flyt slår den på selv.
+      { name: 'melosys.norge_utpekt.forskuddsfakturering', enabled: false },
       // faktureringskomponenten setter datoBestilt til i dag, så cronjobben (hvert minutt) sender
       // fakturaene til OEBS med en gang. Ukjent toggle er på lokalt; står her for å gjøre det eksplisitt.
       { name: 'melosys.faktureringskomponent.send_faktura_instant', enabled: true },

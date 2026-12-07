@@ -226,6 +226,15 @@ export const TestPeriodsISO = {
       end: `${currentYear}-12-31`,
     };
   },
+
+  /** Hele neste år i ISO-format, tvilling av TestPeriods.fullNextYearPeriod */
+  get fullNextYearPeriod(): { start: string; end: string } {
+    const nextYear = new Date().getFullYear() + 1;
+    return {
+      start: `${nextYear}-01-01`,
+      end: `${nextYear}-12-31`,
+    };
+  },
 };
 
 /**
