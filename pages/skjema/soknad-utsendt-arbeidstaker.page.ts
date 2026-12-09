@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import {
+  bekreftIntrosideOgStart,
   ddmmyyyy,
   fyllArbeidsstedForStatligArbeidsgiver,
   fyllUtsendingsperiodeOgLand,
@@ -33,42 +34,71 @@ export class SoknadUtsendtArbeidstakerPage {
   constructor(private page: Page) {}
 
   /**
-   * Fra rollevalg-siden (/representasjon): velg DEG SELV, oppgi arbeidsgiver og start søknaden.
+   * Fra rollevalg-siden (/representasjon): velg DEG SELV, velg arbeidsgiveren i nedtrekkslisten
+   * fra Aa-registeret og start søknaden. Listen viser arbeidsstedet (underenheten), så
+   * arbeidsgiverOrgnr må være en underenhet brukeren har arbeidsforhold i. Mangler valget, feiler
+   * testen. Alle testbrukere har arbeidsforhold i 999999999 i Aa-reg-mocken, og e2e-stacken kjører
+   * skjema-api med alle toggles på (inkl. melosys.skjema.arbeidsforhold-aareg).
    * @returns søknads-id (UUID) fra URL-en.
    */
   async startSoknadSomDegSelv(arbeidsgiverOrgnr = '999999999'): Promise<string> {
     const page = this.page;
-    await page.getByRole('link', { name: 'DEG SELV' }).click();
-    await page.waitForURL(/\/oversikt/);
+    await this.velgDegSelv();
 
-    // Har brukeren arbeidsforhold i Aa-registeret, vises de i en nedtrekksliste
-    // (togglen melosys.skjema.arbeidsforhold-aareg). Arbeidsgivere utenfor listen
-    // oppgis via «Annen arbeidsgiver», som viser org.nr.-feltet.
-    const arbeidsforholdVelger = page.getByRole('combobox', { name: 'Velg arbeidsgiver', exact: true });
-    const orgnrFelt = page.getByRole('textbox', { name: 'Arbeidsgivers organisasjonsnummer' });
-    await expect(arbeidsforholdVelger.or(orgnrFelt)).toBeVisible();
-    if (await arbeidsforholdVelger.isVisible()) {
-      const aaregValg = arbeidsforholdVelger.locator('option', { hasText: `(${arbeidsgiverOrgnr})` });
-      if ((await aaregValg.count()) > 0) {
-        await arbeidsforholdVelger.selectOption(arbeidsgiverOrgnr);
-        await startSoknadViaIntroside(page);
-        return hentSkjemaIdFraUrl(page);
-      }
-      await arbeidsforholdVelger.selectOption({ label: 'Annen arbeidsgiver – oppgi organisasjonsnummer' });
-    }
-
-    // Arbeidsgiveren settes i skjemaet først når ereg-oppslaget har svart. Klikkes
-    // «Start søknad» før det, viser oversikten en valideringsfeil og går ikke videre.
-    // Oppslaget går mot nettet fordi siden er ny; et cache-treff ville gitt tidsavbrudd her.
-    const eregSvar = page.waitForResponse(
-      r => r.url().includes(`/api/ereg/organisasjon-med-juridisk-enhet/${arbeidsgiverOrgnr}`) && r.ok(),
-      { timeout: 30000 },
-    );
-    await orgnrFelt.fill(arbeidsgiverOrgnr);
-    const org = await (await eregSvar).json();
-    await expect(page.locator('form').getByText(org.juridiskEnhet.navn, { exact: true })).toBeVisible();
+    const arbeidsforholdVelger = this.arbeidsforholdVelger();
+    await expect(
+      arbeidsforholdVelger.locator('option', { hasText: `(${arbeidsgiverOrgnr})` }),
+      `Aa-reg-lista skal vise underenheten ${arbeidsgiverOrgnr}`
+    ).toHaveCount(1, { timeout: 15000 });
+    await arbeidsforholdVelger.selectOption(arbeidsgiverOrgnr);
     await startSoknadViaIntroside(page);
     return hentSkjemaIdFraUrl(page);
+  }
+
+  /**
+   * DEG SELV med «Annen arbeidsgiver»: oppgi orgnr til en hovedenhet, velg en av underenhetene i
+   * nedtrekkslisten som da vises, og start søknaden.
+   * @returns søknads-id (UUID) fra URL-en.
+   */
+  async startSoknadSomDegSelvMedUnderenhetAv(
+    hovedenhetOrgnr: string,
+    underenhet: { orgnr: string; navn: string }
+  ): Promise<string> {
+    const page = this.page;
+    await this.velgDegSelv();
+
+    await this.arbeidsforholdVelger().selectOption({ label: 'Annen arbeidsgiver – oppgi organisasjonsnummer' });
+    await page.getByRole('textbox', { name: 'Arbeidsgivers organisasjonsnummer' }).fill(hovedenhetOrgnr);
+    await page.getByRole('combobox', { name: 'Velg virksomhet (underenhet)' }).click({ timeout: 30000 });
+    await page.getByRole('option', { name: `${underenhet.navn} (${underenhet.orgnr})` }).click();
+    await startSoknadViaIntroside(page);
+    return hentSkjemaIdFraUrl(page);
+  }
+
+  /**
+   * DEG SELV når arbeidsgiveren allerede har sendt inn sin del: start arbeidstakers del via
+   * «Fyll ut din del» på oversikten. Arbeidsgiveren og land/periode hentes fra arbeidsgivers del.
+   * @returns søknads-id (UUID) fra URL-en.
+   */
+  async startSoknadFraVentendeArbeidsgiversDel(arbeidsgiverNavn: string): Promise<string> {
+    const page = this.page;
+    await this.velgDegSelv();
+
+    await expect(page.getByText(`${arbeidsgiverNavn} har sendt inn en bekreftelse`)).toBeVisible({
+      timeout: 15000,
+    });
+    await page.getByRole('button', { name: 'Fyll ut din del' }).click();
+    await bekreftIntrosideOgStart(page);
+    return hentSkjemaIdFraUrl(page);
+  }
+
+  private async velgDegSelv(): Promise<void> {
+    await this.page.getByRole('link', { name: 'DEG SELV' }).click();
+    await this.page.waitForURL(/\/oversikt/);
+  }
+
+  private arbeidsforholdVelger() {
+    return this.page.getByRole('combobox', { name: 'Velg arbeidsgiver', exact: true });
   }
 
   async fyllUtsendingsperiodeOgLand(land = 'Frankrike', aaregVarsel?: 'vises' | 'vises-ikke'): Promise<void> {
@@ -189,14 +219,39 @@ export class SoknadUtsendtArbeidstakerPage {
     vedleggFilsti?: string
   ): Promise<{ skjemaId: string; referanse: string }> {
     const skjemaId = await this.startSoknadSomDegSelv(arbeidsgiverOrgnr);
+    const referanse = await this.fyllUtOgSendInnFraForsteSteg(land, vedleggFilsti);
+    return { skjemaId, referanse };
+  }
+
+  /** Som fyllUtOgSendInnKomplettSoknad, men arbeidsgiveren er en underenhet valgt under en oppgitt hovedenhet. */
+  async fyllUtOgSendInnMedUnderenhetAv(
+    hovedenhetOrgnr: string,
+    underenhet: { orgnr: string; navn: string },
+    land = 'Frankrike'
+  ): Promise<{ skjemaId: string; referanse: string }> {
+    const skjemaId = await this.startSoknadSomDegSelvMedUnderenhetAv(hovedenhetOrgnr, underenhet);
+    const referanse = await this.fyllUtOgSendInnFraForsteSteg(land);
+    return { skjemaId, referanse };
+  }
+
+  /** Som fyllUtOgSendInnKomplettSoknad, men startet via «Fyll ut din del» fra en innsendt arbeidsgivers del. */
+  async fyllUtOgSendInnFraVentendeArbeidsgiversDel(
+    arbeidsgiverNavn: string,
+    land = 'Frankrike'
+  ): Promise<{ skjemaId: string; referanse: string }> {
+    const skjemaId = await this.startSoknadFraVentendeArbeidsgiversDel(arbeidsgiverNavn);
+    const referanse = await this.fyllUtOgSendInnFraForsteSteg(land);
+    return { skjemaId, referanse };
+  }
+
+  private async fyllUtOgSendInnFraForsteSteg(land: string, vedleggFilsti?: string): Promise<string> {
     await this.fyllUtsendingsperiodeOgLand(land);
     await this.fyllArbeidssituasjon();
     await this.fyllSkatteforholdOgInntekt();
     await this.fyllFamiliemedlemmer();
     await this.fyllTilleggsopplysninger();
     await this.fyllVedlegg(vedleggFilsti);
-    const referanse = await this.sendInnOgHentReferanse();
-    return { skjemaId, referanse };
+    return this.sendInnOgHentReferanse();
   }
 
   /**

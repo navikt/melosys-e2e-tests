@@ -32,5 +32,7 @@ test.describe('skjema-web → melosys-api mottak', () => {
     const mottak = new SkjemaMottakAssertions();
     const { saksnummer } = await mottak.ventPaaSakForSkjema(skjemaId);
     await mottak.verifiserSakOgBehandling(saksnummer);
+    // Valgt fra Aa-reg-lista, som viser arbeidsstedet (underenheten), ikke opplysningspliktig.
+    await mottak.verifiserArbeidsgiverOrgnr(skjemaId, '999999999');
   });
 });
