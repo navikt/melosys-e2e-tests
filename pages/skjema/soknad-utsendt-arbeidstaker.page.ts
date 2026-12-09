@@ -240,12 +240,26 @@ export class SoknadUtsendtArbeidstakerPage {
     land = 'Frankrike'
   ): Promise<{ skjemaId: string; referanse: string }> {
     const skjemaId = await this.startSoknadFraVentendeArbeidsgiversDel(arbeidsgiverNavn);
-    const referanse = await this.fyllUtOgSendInnFraForsteSteg(land);
+    await this.bekreftUtsendingsperiodeOgLandFraArbeidsgiversDel(land);
+    const referanse = await this.fyllUtOgSendInnFraArbeidssituasjon();
     return { skjemaId, referanse };
+  }
+
+  /** Land og periode fra arbeidsgivers del vises som lesevisning til brukeren velger å endre dem. */
+  private async bekreftUtsendingsperiodeOgLandFraArbeidsgiversDel(land: string): Promise<void> {
+    const page = this.page;
+    await expect(page.getByRole('heading', { name: 'Utenlandsperiode og land' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Endre land eller periode' })).toBeVisible();
+    await expect(page.locator('dd').getByText(land, { exact: true })).toBeVisible();
+    await lagreOgFortsett(page, /\/arbeidssituasjon/);
   }
 
   private async fyllUtOgSendInnFraForsteSteg(land: string, vedleggFilsti?: string): Promise<string> {
     await this.fyllUtsendingsperiodeOgLand(land);
+    return this.fyllUtOgSendInnFraArbeidssituasjon(vedleggFilsti);
+  }
+
+  private async fyllUtOgSendInnFraArbeidssituasjon(vedleggFilsti?: string): Promise<string> {
     await this.fyllArbeidssituasjon();
     await this.fyllSkatteforholdOgInntekt();
     await this.fyllFamiliemedlemmer();
