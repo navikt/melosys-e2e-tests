@@ -28,7 +28,7 @@ jobs:
       kjor: ${{ steps.velg.outputs.kjor }}
       grep: ${{ steps.velg.outputs.grep }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # affected-tests.mjs trenger merge-basen mellom base_sha og head_sha.
           fetch-depth: 0
