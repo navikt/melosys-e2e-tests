@@ -1131,7 +1131,7 @@ jobs:
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/felles-kodeverk:${{ needs.plan.outputs.felles_kodeverk_tag }} &
           pull europe-north1-docker.pkg.dev/nais-management-233d/teammelosys/melosys-docker-compose-mock:${{ needs.plan.outputs.melosys_mock_tag }} &
           pull gvenzl/oracle-xe:18.4.0-slim &
-          pull postgres:13-alpine &
+          pull postgres:17-alpine &
           pull confluentinc/cp-kafka:7.8.0 &
           pull ghcr.io/navikt/mock-oauth2-server:2.3.0 &
           pull ghcr.io/navikt/mock-oauth2-server:0.4.8 &

@@ -438,7 +438,7 @@ services:
       start_period: 60s
 
   postgres:
-    image: postgres:13-alpine
+    image: postgres:17-alpine
     container_name: postgres
     networks:
       melosys.docker-internal:
@@ -447,6 +447,9 @@ services:
           - postgres
     environment:
       POSTGRES_PASSWORD: mysecretpassword
+      # Egen mappe per hovedversjon: en container som er gjenskapt fra 13 beholder datavolumet,
+      # og Postgres 17 nekter å starte på 13-data.
+      PGDATA: /var/lib/postgresql/data/pg17
     ports:
       - 5432:5432
     healthcheck:
