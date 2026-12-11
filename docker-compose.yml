@@ -438,7 +438,7 @@ services:
       start_period: 60s
 
   postgres:
-    image: postgres:13-alpine
+    image: postgres:17-alpine
     container_name: postgres
     networks:
       melosys.docker-internal:
@@ -456,8 +456,7 @@ services:
       retries: 10
 
   unleash:
-    # Låst til 8.3.1: Unleash 8.4.0 krever Postgres 15+ (se postgres-tjenesten over).
-    image: unleashorg/unleash-server:${UNLEASH_TAG:-8.3.1}
+    image: unleashorg/unleash-server:${UNLEASH_TAG:-latest}
     container_name: unleash
     ports:
       - "4242:4242"
