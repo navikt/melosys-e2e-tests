@@ -13,13 +13,15 @@ import { SkjemaMottakAssertions } from '../../pages/skjema/skjema-mottak.asserti
  *
  *  1. Arbeidsgiver (KARAFFEL) sender KUN sin del FØRST → melosys-api oppretter sak + behandling
  *     med status AVVENT_DOK_PART (venter på arbeidstakerens del).
- *  2. Arbeidstaker (LANSEN) sender sin del (DEG SELV) med samme arbeidsgiver/periode →
- *     skjema-api kobler delene (motpart), melosys-api ruter til EKSISTERENDE sak og flipper
+ *  2. Arbeidstaker (LANSEN) starter sin del (DEG SELV) via «Fyll ut din del» på oversikten, som
+ *     henter arbeidsgiveren fra arbeidsgivers del → skjema-api kobler delene (motpart),
+ *     melosys-api ruter til EKSISTERENDE sak og flipper
  *     behandlingen til VURDER_DOKUMENT — UTEN å opprette en ny sak.
  *
  * Asserter (mot Oracle + skjema-api Postgres + SAF/Joark-mock):
  *  - nøyaktig ÉN fagsak og ÉN behandling totalt (ingen dobbel sak),
  *  - status AVVENT_DOK_PART etter AG-del, VURDER_DOKUMENT etter AT-del,
+ *  - AT-delen har underenheten arbeidsgiver valgte, ikke den juridiske enheten over,
  *  - begge skjema-id-er mapper til SAMME saksnummer, hver med sin egen (distinkte) JOURNALPOST_ID,
  *  - vedlegget fra AG-delen ligger på journalposten (Joark-mock),
  *  - saksnummeret er skrevet tilbake til skjema-api (innsending.saksnummer) for begge deler.
@@ -40,7 +42,8 @@ test.describe('skjema-web → melosys-api: begge deler kobles til samme sak', ()
   }) => {
     test.setTimeout(240000); // to innsendinger + async Kafka-mottak/kobling + DB-polling
 
-    const ORGNR = '999999999'; // Ståles Stål AS
+    const ORGNR = '999999999'; // Ståles Stål AS (underenhet)
+    const ARBEIDSGIVER_NAVN = 'Ståles Stål AS';
     const ARBEIDSTAKER_FNR = '12928056706'; // LANSEN LANSANSEN
     const VEDLEGG = path.resolve(__dirname, 'fixtures/vedlegg-test.pdf');
     const mottak = new SkjemaMottakAssertions();
@@ -87,13 +90,15 @@ test.describe('skjema-web → melosys-api: begge deler kobles til samme sak', ()
 
       const atSoknad = new SoknadUtsendtArbeidstakerPage(page2);
       const { skjemaId: atSkjemaId, referanse: atReferanse } =
-        await atSoknad.fyllUtOgSendInnKomplettSoknad(ORGNR, 'Frankrike');
+        await atSoknad.fyllUtOgSendInnFraVentendeArbeidsgiversDel(ARBEIDSGIVER_NAVN, 'Frankrike');
       console.log('📨 Arbeidstaker-del sendt:', { atSkjemaId, atReferanse });
 
       // AT-delen skal kobles til den eksisterende saken — IKKE opprette en ny.
       const { saksnummer: atSaksnummer } = await mottak.ventPaaSakForSkjema(atSkjemaId);
       expect(atSaksnummer, 'begge deler skal mappe til samme saksnummer').toBe(saksnummer);
       await mottak.ventPaaBehandlingStatus(saksnummer, 'VURDER_DOKUMENT');
+      // AT-delen har underenheten arbeidsgiver valgte, ikke den juridiske enheten over.
+      await mottak.verifiserArbeidsgiverOrgnr(atSkjemaId, ORGNR);
 
       expect(await mottak.tellFagsaker(), 'fortsatt kun én fagsak etter AT-del').toBe(1);
       expect(await mottak.tellBehandlinger(saksnummer), 'fortsatt kun én behandling').toBe(1);

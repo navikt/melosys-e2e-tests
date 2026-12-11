@@ -11,8 +11,8 @@ import { SkjemaMottakAssertions } from '../../pages/skjema/skjema-mottak.asserti
  * Arbeidsgiver KARAFFEL logger inn, velger organisasjonen Ståles Stål (via Altinn-tilgang), velger
  * arbeidstaker LANSEN fra fullmakt-lista, fyller ut alle 11 stegene — inkludert de fire
  * arbeidsgiver-stegene som DEG SELV-flyten ikke har (arbeidsgiverens-virksomhet-i-norge,
- * utenlandsoppdraget, arbeidssted-i-utlandet, arbeidstakerens-lonn) — laster opp et vedlegg, og
- * sender inn. Verifiserer at innsendingen gir kvittering med referansenummer.
+ * utenlandsoppdraget, arbeidssted-i-utlandet, arbeidstakerens-lonn) — legger til en norsk
+ * virksomhet (underenhet) som lønnsutbetaler, laster opp et vedlegg, og sender inn. Verifiserer at innsendingen gir kvittering med referansenummer.
  *
  * Ren @playwright/test (ingen Oracle/Unleash-fixture — frontend-flyt). Krever skjema-stacken oppe:
  *   cd ../melosys-docker-compose && make dev-skjema
@@ -36,6 +36,13 @@ test.describe('skjema-web innsending (arbeidsgiver)', () => {
       arbeidstakerFnr: '12928056706', // LANSEN LANSANSEN
       land: 'Frankrike',
       vedleggFilsti: path.resolve(__dirname, 'fixtures/vedlegg-test.pdf'),
+      // Lønnen utbetales også av en annen norsk virksomhet. Oppgitt med hovedenhetens orgnr,
+      // så velges underenheten.
+      norskLonnsvirksomhet: {
+        hovedenhetOrgnr: '310000019', // Trygves Tømmer AS
+        underenhetOrgnr: '310000035',
+        underenhetNavn: 'Trygves Tømmer AS avd. Tromsø',
+      },
     });
 
     // Kvitteringen viser et referansenummer (alfanumerisk kode) — beviser at hele
@@ -51,7 +58,10 @@ test.describe('skjema-web innsending (arbeidsgiver)', () => {
     // «kun én fagsak», CI run 28596547580); (2) journalførings-halen krysser grensen → naboens
     // clean sletter sak/behandling midt i sagaen → melosys-api logger ERROR → docker-logs-fixturen
     // feller en urelatert nabotest. Å draine helt til JOURNALPOST_ID er satt dekker begge.
-    await new SkjemaMottakAssertions().ventPaaJournalpostForSkjema(skjemaId);
+    const mottak = new SkjemaMottakAssertions();
+    await mottak.ventPaaJournalpostForSkjema(skjemaId);
     console.log('✅ Mottakssaga ferdig i melosys-api (sak + journalpost, drain OK)');
+
+    await mottak.verifiserNorskLonnsvirksomhet(skjemaId, '310000035');
   });
 });
