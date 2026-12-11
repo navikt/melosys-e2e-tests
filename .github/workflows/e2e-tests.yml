@@ -756,7 +756,9 @@ jobs:
           pin melosys_skjema_web_tag "$GAR/melosys-skjema-web" "$MELOSYS_SKJEMA_WEB_TAG" &
           pin postgres_felleskodeverk_tag "$GAR/postgres-felleskodeverk-prepopulated" latest &
           pin felles_kodeverk_tag "$GAR/felles-kodeverk" latest &
-          pin unleash_tag unleashorg/unleash-server latest &
+          # Unleash 8.4.0 migrerer med syntaks som krever Postgres 15+, og vi kjører Postgres 13.
+          # Fjern låsen når postgres-imaget i docker-compose.yml er oppgradert.
+          pin unleash_tag unleashorg/unleash-server 8.3.1 &
           pin wonderwall_tag ghcr.io/nais/wonderwall latest &
           wait
           cat "$dir"/* >> "$GITHUB_OUTPUT"
