@@ -22,7 +22,7 @@ jobs:
           permission-checks: read
           permission-statuses: read
       - name: Legg Dependabot-PR-er i merge queue
-        uses: navikt/automerge-dependabot@69852d2204654904759e85f88f4a45bbf8854905 # v1.8.0
+        uses: navikt/automerge-dependabot@434c06dd970b2ff10de176a1eb50cab0614afe3f # v1.9.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           blackout-periods: 'Sat,Sun,Dec 24-Jan 2'
