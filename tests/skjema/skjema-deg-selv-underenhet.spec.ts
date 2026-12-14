@@ -31,5 +31,6 @@ test.describe('skjema-web → melosys-api: DEG SELV oppgir hovedenhet', () => {
     const { saksnummer } = await mottak.ventPaaSakForSkjema(skjemaId);
     await mottak.verifiserSakOgBehandling(saksnummer);
     await mottak.verifiserArbeidsgiverOrgnr(skjemaId, '310000035');
+    await mottak.ventPaaJournalpostForSkjema(skjemaId);
   });
 });
