@@ -34,7 +34,7 @@ test.describe('skjema-web → melosys-api: statlig arbeidsgiver', () => {
     // vanlig flyt og periodesteget viser AAREG-varselet.
     const soknad = new SoknadArbeidsgiverPage(page);
     const { skjemaId, referanse } = await soknad.fyllUtOgSendInnBeggeDeler({
-      arbeidsgiverOrgnr: '666666666', // Det Offentlige Testdirektoratet (STAT / 6100)
+      arbeidsgiverOrgnr: '666666666', // Det Offentlige Testdirektoratet (underenhet, STAT / 6100 via Testdepartementet)
       arbeidstakerFnr: '15899434509', // PETRA PETRANSEN
       land: 'Tyskland',
       statligArbeidsgiver: true,

@@ -351,6 +351,47 @@ export class SkjemaMottakAssertions {
    * rådgiverfirma-orgnr, fullmektig-fnr og representasjonstype fulgte med fra skjema-web til melosys-api.
    */
   async verifiserOriginalDataInneholder(skjemaId: string, forventetInnhold: string[]): Promise<void> {
+    const original = await this.hentOriginalData(skjemaId);
+    for (const innhold of forventetInnhold) {
+      expect(original, `ORIGINAL_DATA skal inneholde «${innhold}»`).toContain(innhold);
+    }
+    console.log(`✅ ORIGINAL_DATA for ${skjemaId} inneholder: ${forventetInnhold.join(', ')}`);
+  }
+
+  /**
+   * Verifiser arbeidsgiveren (skjema.orgnr) melosys-api mottok for denne delen. Sjekker bare
+   * delen selv, ikke en koblet motpart-del som også ligger i ORIGINAL_DATA.
+   */
+  async verifiserArbeidsgiverOrgnr(skjemaId: string, forventetOrgnr: string): Promise<void> {
+    const original = JSON.parse(await this.hentOriginalData(skjemaId)) as { skjema?: { orgnr?: string } };
+    expect(original.skjema?.orgnr, `arbeidsgiver-orgnr melosys-api mottok for skjema ${skjemaId}`).toBe(
+      forventetOrgnr
+    );
+    console.log(`✅ Arbeidsgiver ${forventetOrgnr} mottatt i melosys-api for ${skjemaId}`);
+  }
+
+  /**
+   * Verifiser at melosys-api mottok den norske lønnsutbetaleren fra arbeidsgivers del
+   * (arbeidstakerensLonn.virksomheterSomUtbetalerLonnOgNaturalytelser.norskeVirksomheter).
+   * Leser arbeidsgiversData for begge deler og data direkte for kun arbeidsgivers del.
+   */
+  async verifiserNorskLonnsvirksomhet(skjemaId: string, forventetOrgnr: string): Promise<void> {
+    type Lonn = {
+      virksomheterSomUtbetalerLonnOgNaturalytelser?: { norskeVirksomheter?: { organisasjonsnummer?: string }[] };
+    };
+    const original = JSON.parse(await this.hentOriginalData(skjemaId)) as {
+      skjema?: { data?: { arbeidstakerensLonn?: Lonn; arbeidsgiversData?: { arbeidstakerensLonn?: Lonn } } };
+    };
+    const data = original.skjema?.data;
+    const lonn = data?.arbeidsgiversData?.arbeidstakerensLonn ?? data?.arbeidstakerensLonn;
+    const orgnre = (lonn?.virksomheterSomUtbetalerLonnOgNaturalytelser?.norskeVirksomheter ?? []).map(
+      (v) => v.organisasjonsnummer
+    );
+    expect(orgnre, `norske lønnsutbetalere melosys-api mottok for skjema ${skjemaId}`).toEqual([forventetOrgnr]);
+    console.log(`✅ Norsk lønnsutbetaler ${forventetOrgnr} mottatt i melosys-api for ${skjemaId}`);
+  }
+
+  private async hentOriginalData(skjemaId: string): Promise<string> {
     const hex = skjemaId.replace(/-/g, '').toUpperCase();
     const original = await withDatabase((db) =>
       db
@@ -361,9 +402,6 @@ export class SkjemaMottakAssertions {
         .then((r) => r?.ORIGINAL_DATA ?? null)
     );
     expect(original, `ORIGINAL_DATA skal finnes for skjema ${skjemaId}`).not.toBeNull();
-    for (const innhold of forventetInnhold) {
-      expect(original!, `ORIGINAL_DATA skal inneholde «${innhold}»`).toContain(innhold);
-    }
-    console.log(`✅ ORIGINAL_DATA for ${skjemaId} inneholder: ${forventetInnhold.join(', ')}`);
+    return original!;
   }
 }

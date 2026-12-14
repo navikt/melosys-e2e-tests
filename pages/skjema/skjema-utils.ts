@@ -105,6 +105,11 @@ export async function lagreOgFortsett(page: Page, nesteUrl: RegExp): Promise<voi
  */
 export async function startSoknadViaIntroside(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start søknad' }).click();
+  await bekreftIntrosideOgStart(page);
+}
+
+/** Bekreft på introsiden (/skjema/start) og vent på første skjema-steg. */
+export async function bekreftIntrosideOgStart(page: Page): Promise<void> {
   await page.waitForURL(/\/skjema\/start(\?|$)/);
   await page.getByRole('checkbox', { name: /Jeg bekrefter/ }).check();
   await page.getByRole('button', { name: 'Start søknad' }).click();

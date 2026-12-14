@@ -18,7 +18,7 @@ import { SkjemaMottakAssertions } from '../../pages/skjema/skjema-mottak.asserti
  * Bruker ../fixtures (Oracle-cleanup før testen). Krever full stack med melosys-api + Kafka, og
  * mock-imaget med NUF-organisasjonen (melosys-docker-compose, MELOSYS-7672).
  * Testbrukere (TESTBRUKERE.md scenario 8): KARAFFEL 30856910039 (daglig leder) → Bjørns Brønnboring
- * Ltd NUF 555555555 (NUF/2100, 50 ansatte i EREG-mocken) → på vegne av PETRA 15899434509
+ * Ltd NUF 555555555 (underenhet av NUF-et 310000108, NUF/2100, 50 ansatte i EREG-mocken) → på vegne av PETRA 15899434509
  * (arbeidstaker NOR → Tyskland, fullmakt til KARAFFEL).
  */
 test.describe('skjema-web → melosys-api: arbeidsgiver som er NUF', () => {
@@ -39,7 +39,7 @@ test.describe('skjema-web → melosys-api: arbeidsgiver som er NUF', () => {
 
     const soknad = new SoknadArbeidsgiverPage(page);
     const { skjemaId, referanse } = await soknad.fyllUtOgSendInnBeggeDeler({
-      arbeidsgiverOrgnr: '555555555', // Bjørns Brønnboring Ltd NUF (NUF / 2100, 50 ansatte)
+      arbeidsgiverOrgnr: '555555555', // Bjørns Brønnboring Ltd NUF (underenhet av NUF-et 310000108)
       arbeidstakerFnr: '15899434509', // PETRA PETRANSEN
       land: 'Tyskland',
       samletVirksomhet,

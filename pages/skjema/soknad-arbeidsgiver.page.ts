@@ -15,6 +15,16 @@ import {
  * Opplysninger om foretakets samlede virksomhet (MELOSYS-8251). Kreves når arbeidsgiveren har
  * færre enn 20 ansatte i Enhetsregisteret eller er et bemannings-/vikarbyrå. Andelene er prosent.
  */
+/**
+ * Norsk virksomhet som utbetaler lønn i lønnssteget. Oppgis med hovedenhetens orgnr, så velger
+ * brukeren underenheten fra «Velg virksomhet (underenhet)».
+ */
+export interface NorskLonnsvirksomhet {
+  hovedenhetOrgnr: string;
+  underenhetOrgnr: string;
+  underenhetNavn: string;
+}
+
 export interface SamletVirksomhet {
   antallAdministrativtAnsatte: number;
   antallUtsendteArbeidstakere: number;
@@ -111,10 +121,10 @@ export class SoknadArbeidsgiverPage {
     arbeidstakerEtternavn?: string;
   }): Promise<string> {
     const page = this.page;
-    // Velg arbeidsgiver i Aksel-comboboxen (Altinn-tilganger). Filtrer på orgnr og velg treffet.
-    const arbeidsgiverCombo = page.getByRole('combobox', { name: /Velg arbeidsgiver/ });
-    await arbeidsgiverCombo.click();
-    await arbeidsgiverCombo.fill(opts.arbeidsgiverOrgnr);
+    // Velg arbeidsgiver i Aksel-comboboxen (Altinn-tilganger, underenheter gruppert under hovedenheten).
+    // Knappen åpner en liste med eget filterfelt. Filtrer på orgnr og velg treffet.
+    await page.getByRole('combobox', { name: /Velg arbeidsgiver/ }).click();
+    await page.getByRole('combobox', { name: 'Filtrer', exact: true }).fill(opts.arbeidsgiverOrgnr);
     await page.getByRole('option', { name: new RegExp(`\\(${opts.arbeidsgiverOrgnr}\\)`) }).click();
 
     if (opts.medFullmakt) {
@@ -224,9 +234,28 @@ export class SoknadArbeidsgiverPage {
    * Steg 5: arbeidstakerens lønn. Neste steg avhenger av variant:
    * begge deler → arbeidssituasjon, kun arbeidsgiver-del → tilleggsopplysninger.
    */
-  async fyllArbeidstakerensLonn(nesteUrl: RegExp): Promise<void> {
-    await svarRadio(this.page, /Utbetaler du som arbeidsgiver all lønn/, 'Ja');
+  async fyllArbeidstakerensLonn(nesteUrl: RegExp, norskLonnsvirksomhet?: NorskLonnsvirksomhet): Promise<void> {
+    if (norskLonnsvirksomhet) {
+      await svarRadio(this.page, /Utbetaler du som arbeidsgiver all lønn/, 'Nei');
+      await this.leggTilNorskLonnsvirksomhet(norskLonnsvirksomhet);
+    } else {
+      await svarRadio(this.page, /Utbetaler du som arbeidsgiver all lønn/, 'Ja');
+    }
     await lagreOgFortsett(this.page, nesteUrl);
+  }
+
+  private async leggTilNorskLonnsvirksomhet(virksomhet: NorskLonnsvirksomhet): Promise<void> {
+    const page = this.page;
+    await page.getByRole('button', { name: 'Legg til norsk virksomhet' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Legg til norsk virksomhet' });
+    await dialog.getByRole('textbox', { name: 'Organisasjonsnummer' }).fill(virksomhet.hovedenhetOrgnr);
+    await dialog.getByRole('combobox', { name: 'Velg virksomhet (underenhet)' }).click({ timeout: 30000 });
+    await page
+      .getByRole('option', { name: `${virksomhet.underenhetNavn} (${virksomhet.underenhetOrgnr})` })
+      .click();
+    await dialog.getByRole('button', { name: 'Lagre' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(virksomhet.underenhetNavn, { exact: true })).toBeVisible();
   }
 
   /**
@@ -252,6 +281,8 @@ export class SoknadArbeidsgiverPage {
    * @param opts.samletVirksomhet       fylles ut når arbeidsgiveren har færre enn 20 ansatte i
    *                                     EREG (MELOSYS-8251), f.eks. Steinars Stein 888888888, eller
    *                                     er et NUF (MELOSYS-7672), f.eks. 555555555.
+   * @param opts.norskLonnsvirksomhet   svar «Nei» på om arbeidsgiveren betaler all lønn, og legg
+   *                                     til denne norske virksomheten som lønnsutbetaler.
    * @returns søknads-id (UUID) og referansenummer fra kvitteringen.
    */
   async fyllUtOgSendInnBeggeDeler(opts: {
@@ -261,6 +292,7 @@ export class SoknadArbeidsgiverPage {
     vedleggFilsti?: string;
     statligArbeidsgiver?: boolean;
     samletVirksomhet?: SamletVirksomhet;
+    norskLonnsvirksomhet?: NorskLonnsvirksomhet;
   }): Promise<{ skjemaId: string; referanse: string }> {
     const skjemaId = await this.velgArbeidsgiverOgStart({
       arbeidsgiverOrgnr: opts.arbeidsgiverOrgnr,
@@ -271,7 +303,8 @@ export class SoknadArbeidsgiverPage {
       opts.land,
       opts.vedleggFilsti,
       opts.statligArbeidsgiver ?? false,
-      opts.samletVirksomhet
+      opts.samletVirksomhet,
+      opts.norskLonnsvirksomhet
     );
     return { skjemaId, referanse };
   }
@@ -305,7 +338,8 @@ export class SoknadArbeidsgiverPage {
     land?: string,
     vedleggFilsti?: string,
     statligArbeidsgiver = false,
-    samletVirksomhet?: SamletVirksomhet
+    samletVirksomhet?: SamletVirksomhet,
+    norskLonnsvirksomhet?: NorskLonnsvirksomhet
   ): Promise<string> {
     if (statligArbeidsgiver) {
       await this.fyllUtsendingsperiodeOgLand(land, /\/arbeidssted-i-utlandet/, 'vises');
@@ -317,7 +351,7 @@ export class SoknadArbeidsgiverPage {
       await this.fyllUtenlandsoppdraget();
       await this.fyllArbeidssted();
     }
-    await this.fyllArbeidstakerensLonn(/\/arbeidssituasjon/);
+    await this.fyllArbeidstakerensLonn(/\/arbeidssituasjon/, norskLonnsvirksomhet);
     // AT-stegene er identiske med DEG SELV → gjenbruk komponert POM.
     await this.felles.fyllArbeidssituasjon();
     await this.felles.fyllSkatteforholdOgInntekt();
