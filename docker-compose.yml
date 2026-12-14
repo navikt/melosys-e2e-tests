@@ -438,7 +438,7 @@ services:
       start_period: 60s
 
   postgres:
-    image: postgres:13-alpine
+    image: postgres:17-alpine
     container_name: postgres
     networks:
       melosys.docker-internal:
@@ -447,6 +447,9 @@ services:
           - postgres
     environment:
       POSTGRES_PASSWORD: mysecretpassword
+      # Egen mappe per hovedversjon: en container som er gjenskapt fra 13 beholder datavolumet,
+      # og Postgres 17 nekter å starte på 13-data.
+      PGDATA: /var/lib/postgresql/data/pg17
     ports:
       - 5432:5432
     healthcheck:
@@ -456,7 +459,8 @@ services:
       retries: 10
 
   unleash:
-    image: unleashorg/unleash-server:${UNLEASH_TAG:-latest}
+    # Låst til 8.3.1: Unleash 8.4.0 krever Postgres 15+ (se postgres-tjenesten over).
+    image: unleashorg/unleash-server:${UNLEASH_TAG:-8.3.1}
     container_name: unleash
     ports:
       - "4242:4242"

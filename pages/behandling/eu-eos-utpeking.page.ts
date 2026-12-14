@@ -40,6 +40,7 @@ export class EuEosUtpekingPage extends BasePage {
   private readonly virksomhetHeading = this.page.getByRole('heading', { name: 'Virksomhet' });
   private readonly vurderingHeading = this.page.getByRole('heading', { name: 'Vurder lovvalgsbeslutningen (A003)' });
   private readonly vedtakHeading = this.page.getByRole('heading', { name: 'Omfattet av norsk trygdelovgivning' });
+  private readonly trygdeavgiftHeading = this.page.getByRole('heading', { name: 'Trygdeavgift', exact: true });
 
   // Annet-land-grenen (BESLUTNING_LOVVALG_ANNET_LAND): steg 2 «Godkjenn utpeking».
   private readonly godkjennUtpekingHeading = this.page.getByRole('heading', { name: 'Godkjenn utpeking' });
@@ -97,6 +98,31 @@ export class EuEosUtpekingPage extends BasePage {
       waitForContent: this.vedtakHeading,
     });
     console.log('✅ Godkjente utpekingen');
+  }
+
+  /**
+   * Steg 3 (Vurdering) med forskuddsfakturering: godkjenn lovvalgsbeslutningen og gå til
+   * trygdeavgiftssteget, som ligger mellom Vurdering og Vedtak når
+   * melosys.norge_utpekt.forskuddsfakturering er på.
+   */
+  async godkjennUtpekingOgGåTilTrygdeavgift(): Promise<void> {
+    await this.godkjennRadio.waitFor({ state: 'visible', timeout: 30000 });
+    await this.godkjennRadio.check();
+    await expect(this.bekreftOgFortsettButton).toBeEnabled({ timeout: 15000 });
+    await this.clickStepButtonWithRetry(this.bekreftOgFortsettButton, {
+      verifyHeadingChange: true,
+      waitForContent: this.trygdeavgiftHeading,
+    });
+    console.log('✅ Godkjente utpekingen, videre til trygdeavgift');
+  }
+
+  /** Steg 3 (Vurdering): avvis lovvalgsbeslutningen og gå til steget «Avvis utpeking». */
+  async avvisUtpekingOgFortsett(): Promise<void> {
+    await this.ikkeGodkjennRadio.waitFor({ state: 'visible', timeout: 30000 });
+    await this.ikkeGodkjennRadio.check();
+    await expect(this.bekreftOgFortsettButton).toBeEnabled({ timeout: 15000 });
+    await this.clickStepButtonWithRetry(this.bekreftOgFortsettButton, { verifyHeadingChange: true });
+    console.log('✅ Avviste utpekingen');
   }
 
   /**
