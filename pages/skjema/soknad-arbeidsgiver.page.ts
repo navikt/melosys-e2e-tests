@@ -162,7 +162,7 @@ export class SoknadArbeidsgiverPage {
    * rett til arbeidssted-i-utlandet når arbeidsgiveren er statlig.
    */
   async fyllUtsendingsperiodeOgLand(
-    land = 'Frankrike',
+    land: string | string[] = 'Frankrike',
     nesteUrl: RegExp = /\/arbeidsgiverens-virksomhet-i-norge/,
     aaregVarsel?: 'vises' | 'vises-ikke'
   ): Promise<void> {
@@ -342,9 +342,11 @@ export class SoknadArbeidsgiverPage {
     norskLonnsvirksomhet?: NorskLonnsvirksomhet
   ): Promise<string> {
     if (statligArbeidsgiver) {
-      await this.fyllUtsendingsperiodeOgLand(land, /\/arbeidssted-i-utlandet/, 'vises');
+      // Statlig arbeidsgiver velger land i flervalgslisten, med ett arbeidssted per land.
+      const statligeLand = [land ?? 'Frankrike'];
+      await this.fyllUtsendingsperiodeOgLand(statligeLand, /\/arbeidssted-i-utlandet/, 'vises');
       await this.verifiserStatligFlyt();
-      await fyllArbeidsstedForStatligArbeidsgiver(this.page, /\/arbeidstakerens-lonn/);
+      await fyllArbeidsstedForStatligArbeidsgiver(this.page, statligeLand, /\/arbeidstakerens-lonn/);
     } else {
       await this.fyllUtsendingsperiodeOgLand(land);
       await this.fyllArbeidsgiverensVirksomhet(samletVirksomhet);

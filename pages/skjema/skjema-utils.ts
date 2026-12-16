@@ -39,18 +39,29 @@ export async function svarRadio(page: Page, gruppe: RegExp, svar: string): Promi
 /**
  * Første skjema-steg: velg land og standard utsendingsperiode, og gå videre til `nesteUrl`.
  *
+ * `land` som liste betyr at arbeidsgiveren er statlig (MELOSYS-8389). Da er landvelgeren en søkbar
+ * flervalgsliste i stedet for en nedtrekksliste, også når bare ett land velges.
+ *
  * Når perioden er fylt ut, slår skjema-web opp arbeidsforholdet i AAREG (POST .../aareg-sjekk).
  * Mangler arbeidsforholdet hos arbeidsgiveren, vises et varsel som ikke stopper innsendingen.
  * Med `aaregVarsel` venter steget på oppslaget og verifiserer om varselet vises.
  */
 export async function fyllUtsendingsperiodeOgLand(
   page: Page,
-  land: string,
+  land: string | string[],
   nesteUrl: RegExp,
   aaregVarsel?: 'vises' | 'vises-ikke'
 ): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Utenlandsperiode og land' })).toBeVisible();
-  await page.getByLabel('I hvilket land skal arbeidet utføres?').selectOption({ label: land });
+  const landvelger = page.getByLabel('I hvilket land skal arbeidet utføres?');
+  if (Array.isArray(land)) {
+    for (const navn of land) {
+      await landvelger.fill(navn);
+      await page.getByRole('option', { name: navn, exact: true }).click();
+    }
+  } else {
+    await landvelger.selectOption({ label: land });
+  }
 
   const aaregSjekk = aaregVarsel
     ? page.waitForResponse((r) => r.url().includes('/aareg-sjekk') && r.ok(), { timeout: 15000 })
@@ -79,16 +90,25 @@ export const STATLIG_ARBEIDSSTED_NAVN = 'Norges ambassade';
  * Arbeidssted i utlandet når arbeidsgiveren er statlig (MELOSYS-7694). Arbeidet skjer alltid på
  * land, så steget har verken valg av arbeidsstedstype eller spørsmål om hjemmekontor. Samme
  * felter vises i arbeidsgivers del og når en statsansatt fyller ut arbeidstakers del først.
+ *
+ * Steget har ett fast arbeidssted per utsendelsesland (MELOSYS-8389), gruppert under landnavnet.
  */
-export async function fyllArbeidsstedForStatligArbeidsgiver(page: Page, nesteUrl: RegExp): Promise<void> {
+export async function fyllArbeidsstedForStatligArbeidsgiver(
+  page: Page,
+  land: string[],
+  nesteUrl: RegExp
+): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Arbeidssted i utlandet', level: 1 })).toBeVisible();
   await expect(page.getByLabel('Hvor skal arbeidet utføres?')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Navn på virksomheten' }).fill(STATLIG_ARBEIDSSTED_NAVN);
-  await page.getByRole('radio', { name: 'Fast arbeidssted' }).check();
-  await page.getByRole('textbox', { name: 'Gate/vei' }).fill('Rauchstraße');
-  await page.getByRole('textbox', { name: 'Nummer' }).fill('1');
-  await page.getByRole('textbox', { name: 'Postkode' }).fill('10787');
-  await page.getByRole('textbox', { name: 'By/sted/region' }).fill('Berlin');
+  for (const navn of land) {
+    const arbeidssted = page.getByRole('group', { name: navn, exact: true });
+    await arbeidssted.getByRole('radio', { name: 'Fast arbeidssted' }).check();
+    await arbeidssted.getByRole('textbox', { name: 'Gate/vei' }).fill('Rauchstraße');
+    await arbeidssted.getByRole('textbox', { name: 'Nummer' }).fill('1');
+    await arbeidssted.getByRole('textbox', { name: 'Postkode' }).fill('10787');
+    await arbeidssted.getByRole('textbox', { name: 'By/sted/region' }).fill('Berlin');
+  }
   await expect(page.getByRole('radiogroup', { name: /hjemmekontor/ })).toHaveCount(0);
   await lagreOgFortsett(page, nesteUrl);
 }

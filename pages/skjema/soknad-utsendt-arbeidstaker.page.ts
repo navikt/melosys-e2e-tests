@@ -101,7 +101,10 @@ export class SoknadUtsendtArbeidstakerPage {
     return this.page.getByRole('combobox', { name: 'Velg arbeidsgiver', exact: true });
   }
 
-  async fyllUtsendingsperiodeOgLand(land = 'Frankrike', aaregVarsel?: 'vises' | 'vises-ikke'): Promise<void> {
+  async fyllUtsendingsperiodeOgLand(
+    land: string | string[] = 'Frankrike',
+    aaregVarsel?: 'vises' | 'vises-ikke'
+  ): Promise<void> {
     await fyllUtsendingsperiodeOgLand(this.page, land, /\/arbeidssituasjon/, aaregVarsel);
   }
 
@@ -120,12 +123,14 @@ export class SoknadUtsendtArbeidstakerPage {
     await lagreOgFortsett(page, /\/arbeidssted-i-utlandet/);
   }
 
-  /** Statsansatt som sender først: oppgir selv arbeidsstedet (du-form, kun på land). */
-  async fyllArbeidsstedSomStatsansatt(): Promise<void> {
-    await expect(
-      this.page.getByRole('radiogroup', { name: 'Har du fast arbeidssted i dette landet, eller veksler det ofte?' })
-    ).toBeVisible();
-    await fyllArbeidsstedForStatligArbeidsgiver(this.page, /\/skatteforhold-og-inntekt/);
+  /** Statsansatt som sender først: oppgir selv arbeidsstedet per land (du-form, kun på land). */
+  async fyllArbeidsstedSomStatsansatt(land: string[]): Promise<void> {
+    for (const navn of land) {
+      await expect(
+        this.page.getByRole('radiogroup', { name: `Har du fast arbeidssted i ${navn}, eller veksler det ofte?` })
+      ).toBeVisible();
+    }
+    await fyllArbeidsstedForStatligArbeidsgiver(this.page, land, /\/skatteforhold-og-inntekt/);
   }
 
   /**
@@ -272,15 +277,16 @@ export class SoknadUtsendtArbeidstakerPage {
    * Fyll ut og send inn arbeidstakers del som statsansatt før arbeidsgiveren har sendt sin del.
    * Krever en arbeidstaker med arbeidsforhold i AAREG hos den statlige arbeidsgiveren
    * (JUNIOR 77777777777 hos 666666666 i mocken), så AAREG-varselet skal ikke vises.
+   * Statlig arbeidsgiver kan velge flere land, med ett arbeidssted per land (MELOSYS-8389).
    */
   async fyllUtOgSendInnSomStatsansatt(
     arbeidsgiverOrgnr: string,
-    land: string
+    land: string[]
   ): Promise<{ skjemaId: string; referanse: string }> {
     const skjemaId = await this.startSoknadSomDegSelv(arbeidsgiverOrgnr);
     await this.fyllUtsendingsperiodeOgLand(land, 'vises-ikke');
     await this.fyllArbeidssituasjonSomStatsansatt();
-    await this.fyllArbeidsstedSomStatsansatt();
+    await this.fyllArbeidsstedSomStatsansatt(land);
     await this.fyllSkatteforholdSomStatsansatt();
     await this.fyllFamiliemedlemmer();
     await this.fyllTilleggsopplysninger();

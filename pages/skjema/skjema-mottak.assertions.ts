@@ -130,13 +130,28 @@ export class SkjemaMottakAssertions {
     console.log(`✅ Arbeidssted på land for ${saksnummer}: ${virksomhetNavn}`);
   }
 
+  /**
+   * Verifiser at alle utsendelseslandene fra søknaden er mappet til mottatte opplysninger:
+   * som søknadsland (`soeknadsland.landkoder`) og med ett arbeidssted per land
+   * (`arbeidPaaLand.fysiskeArbeidssteder[].adresse.landkode`), i samme rekkefølge.
+   * Statlig arbeidsgiver kan velge flere land (MELOSYS-8389).
+   */
+  async verifiserArbeidsland(saksnummer: string, landkoder: string[], timeoutMs = 45000): Promise<void> {
+    const data = await this.hentMottatteOpplysninger(saksnummer, timeoutMs);
+    expect(data.soeknadsland?.landkoder, 'soeknadsland.landkoder').toEqual(landkoder);
+    const arbeidsstedLand = (data.arbeidPaaLand?.fysiskeArbeidssteder ?? []).map((a) => a.adresse?.landkode);
+    expect(arbeidsstedLand, 'arbeidPaaLand.fysiskeArbeidssteder[].adresse.landkode').toEqual(landkoder);
+    console.log(`✅ Arbeidsland for ${saksnummer}: ${landkoder.join(', ')}`);
+  }
+
   /** Poll til melosys-api har lagret mottatte opplysninger for saken, og returner JSON-dataene. */
   private async hentMottatteOpplysninger(
     saksnummer: string,
     timeoutMs: number
   ): Promise<{
     juridiskArbeidsgiverNorge?: Record<string, unknown>;
-    arbeidPaaLand?: { fysiskeArbeidssteder?: { virksomhetNavn?: string }[] };
+    soeknadsland?: { landkoder?: string[] };
+    arbeidPaaLand?: { fysiskeArbeidssteder?: { virksomhetNavn?: string; adresse?: { landkode?: string } }[] };
   }> {
     const deadline = Date.now() + timeoutMs;
     let data: string | null = null;
