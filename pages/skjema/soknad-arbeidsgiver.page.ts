@@ -220,8 +220,8 @@ export class SoknadArbeidsgiverPage {
     const page = this.page;
     await page.getByLabel('Hvor skal arbeidet utføres?').selectOption({ label: 'På land' });
     await page.getByRole('textbox', { name: 'Navn på virksomheten' }).fill('Utenlandsk Avdeling SARL');
-    // «Fast arbeidssted» avslører adressefeltene; «Land» fylles automatisk fra steg 1.
-    await page.getByRole('radio', { name: 'Fast arbeidssted' }).check();
+    // «Ja» på fast arbeidssted avslører adressefeltene; «Land» fylles automatisk fra steg 1.
+    await svarRadio(page, /Har arbeidstakeren fast arbeidssted i/, 'Ja');
     await page.getByRole('textbox', { name: 'Gate/vei' }).fill('Hovedgata');
     await page.getByRole('textbox', { name: 'Nummer' }).fill('12');
     await page.getByRole('textbox', { name: 'Postkode' }).fill('75001');

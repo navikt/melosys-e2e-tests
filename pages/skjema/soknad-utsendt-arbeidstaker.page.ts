@@ -127,7 +127,7 @@ export class SoknadUtsendtArbeidstakerPage {
   async fyllArbeidsstedSomStatsansatt(land: string[]): Promise<void> {
     for (const navn of land) {
       await expect(
-        this.page.getByRole('radiogroup', { name: `Har du fast arbeidssted i ${navn}, eller veksler det ofte?` })
+        this.page.getByRole('radiogroup', { name: `Har du fast arbeidssted i ${navn}?` })
       ).toBeVisible();
     }
     await fyllArbeidsstedForStatligArbeidsgiver(this.page, land, /\/skatteforhold-og-inntekt/);

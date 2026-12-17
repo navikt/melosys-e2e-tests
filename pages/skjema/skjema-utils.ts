@@ -103,7 +103,7 @@ export async function fyllArbeidsstedForStatligArbeidsgiver(
   await page.getByRole('textbox', { name: 'Navn på virksomheten' }).fill(STATLIG_ARBEIDSSTED_NAVN);
   for (const navn of land) {
     const arbeidssted = page.getByRole('group', { name: navn, exact: true });
-    await arbeidssted.getByRole('radio', { name: 'Fast arbeidssted' }).check();
+    await arbeidssted.getByRole('radio', { name: 'Ja', exact: true }).check();
     await arbeidssted.getByRole('textbox', { name: 'Gate/vei' }).fill('Rauchstraße');
     await arbeidssted.getByRole('textbox', { name: 'Nummer' }).fill('1');
     await arbeidssted.getByRole('textbox', { name: 'Postkode' }).fill('10787');
