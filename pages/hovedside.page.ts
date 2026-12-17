@@ -220,4 +220,19 @@ export class HovedsidePage extends BasePage {
   async ventPåBehandlingslenke(navn: string | RegExp, timeout = 45000): Promise<Locator> {
     return this.finnBehandlingslenke(navn, timeout);
   }
+
+  /**
+   * Plukk neste ledige sak med saksplukkeren («Behandle sak») på forsiden. Brukes når oppgaven ikke er
+   * tildelt saksbehandleren, for eksempel når svar på anmodning om unntak er mottatt.
+   */
+  async plukkSak(valg: { sakstype: string; sakstema: string; behandlingstema: string }): Promise<void> {
+    const saksplukker = this.page.locator('.saksplukker');
+    await saksplukker.getByLabel('Sakstype').selectOption({ label: valg.sakstype });
+    await saksplukker.getByLabel('Sakstema').selectOption({ label: valg.sakstema });
+    await saksplukker.getByLabel('Behandlingstema').selectOption({ label: valg.behandlingstema });
+    await saksplukker.getByRole('button', { name: 'Behandle sak' }).click();
+    await this.page.waitForURL(/saksbehandling/);
+    await this.page.waitForLoadState('networkidle');
+    console.log(`✅ Plukket sak: ${valg.behandlingstema}`);
+  }
 }
