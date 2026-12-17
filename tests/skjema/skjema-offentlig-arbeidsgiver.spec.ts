@@ -52,14 +52,17 @@ test.describe('skjema-web → melosys-api: statlig arbeidsgiver', () => {
     await mottak.ventPaaJournalpostForSkjema(skjemaId);
   });
 
-  test('statsansatt sender arbeidstakers del først med arbeidssted og lønn', async ({ page }) => {
+  test('statsansatt sender arbeidstakers del først med arbeidssted i flere land og lønn', async ({ page }) => {
     test.setTimeout(120000); // 8 steg + async Kafka-mottak + DB-polling
 
     const auth = new SkjemaAuthHelper(page);
     await auth.login('77777777777'); // JUNIOR, arbeidsforhold hos 666666666 i AAREG-mocken
 
     const soknad = new SoknadUtsendtArbeidstakerPage(page);
-    const { skjemaId, referanse } = await soknad.fyllUtOgSendInnSomStatsansatt('666666666', 'Tyskland');
+    const { skjemaId, referanse } = await soknad.fyllUtOgSendInnSomStatsansatt('666666666', [
+      'Tyskland',
+      'Sverige',
+    ]);
     expect(referanse).toMatch(/^[A-Z0-9]{5,6}$/);
     console.log('📨 Arbeidstakers del for statsansatt sendt:', { skjemaId, referanse });
 
@@ -71,6 +74,8 @@ test.describe('skjema-web → melosys-api: statlig arbeidsgiver', () => {
       behTema: 'ARBEID_TJENESTEPERSON_ELLER_FLY',
     });
     await mottak.verifiserArbeidsstedPaaLand(saksnummer, STATLIG_ARBEIDSSTED_NAVN);
+    // Statlig arbeidsgiver kan velge flere land, med ett arbeidssted per land (MELOSYS-8389).
+    await mottak.verifiserArbeidsland(saksnummer, ['DE', 'SE']);
 
     // Drain-at-source: la mottakssagaen (sak + journalføring) bli ferdig før neste tests cleanup.
     await mottak.ventPaaJournalpostForSkjema(skjemaId);

@@ -162,7 +162,7 @@ export class SoknadArbeidsgiverPage {
    * rett til arbeidssted-i-utlandet når arbeidsgiveren er statlig.
    */
   async fyllUtsendingsperiodeOgLand(
-    land = 'Frankrike',
+    land: string | string[] = 'Frankrike',
     nesteUrl: RegExp = /\/arbeidsgiverens-virksomhet-i-norge/,
     aaregVarsel?: 'vises' | 'vises-ikke'
   ): Promise<void> {
@@ -220,8 +220,8 @@ export class SoknadArbeidsgiverPage {
     const page = this.page;
     await page.getByLabel('Hvor skal arbeidet utføres?').selectOption({ label: 'På land' });
     await page.getByRole('textbox', { name: 'Navn på virksomheten' }).fill('Utenlandsk Avdeling SARL');
-    // «Fast arbeidssted» avslører adressefeltene; «Land» fylles automatisk fra steg 1.
-    await page.getByRole('radio', { name: 'Fast arbeidssted' }).check();
+    // «Ja» på fast arbeidssted avslører adressefeltene; «Land» fylles automatisk fra steg 1.
+    await svarRadio(page, /Har arbeidstakeren fast arbeidssted i/, 'Ja');
     await page.getByRole('textbox', { name: 'Gate/vei' }).fill('Hovedgata');
     await page.getByRole('textbox', { name: 'Nummer' }).fill('12');
     await page.getByRole('textbox', { name: 'Postkode' }).fill('75001');
@@ -342,9 +342,11 @@ export class SoknadArbeidsgiverPage {
     norskLonnsvirksomhet?: NorskLonnsvirksomhet
   ): Promise<string> {
     if (statligArbeidsgiver) {
-      await this.fyllUtsendingsperiodeOgLand(land, /\/arbeidssted-i-utlandet/, 'vises');
+      // Statlig arbeidsgiver velger land i flervalgslisten, med ett arbeidssted per land.
+      const statligeLand = [land ?? 'Frankrike'];
+      await this.fyllUtsendingsperiodeOgLand(statligeLand, /\/arbeidssted-i-utlandet/, 'vises');
       await this.verifiserStatligFlyt();
-      await fyllArbeidsstedForStatligArbeidsgiver(this.page, /\/arbeidstakerens-lonn/);
+      await fyllArbeidsstedForStatligArbeidsgiver(this.page, statligeLand, /\/arbeidstakerens-lonn/);
     } else {
       await this.fyllUtsendingsperiodeOgLand(land);
       await this.fyllArbeidsgiverensVirksomhet(samletVirksomhet);
