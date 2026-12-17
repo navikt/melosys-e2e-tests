@@ -40,8 +40,9 @@ import {
  * Ja og innvilgelse eller delvis innvilgelse: svaret behandles manuelt
  *     → Svar på anmodning → Trygdeavgift (ikke skattepliktig, arbeidsinntekt 50 000/md) → Vedtak
  *     → Fakturaserie: KVARTAL, 11 400 per kvartal (3 × 3 800, sats 7,6 %) for perioden fra svaret
- * Nei: innvilgelse gir automatisk vedtak som før, uten trygdeavgift.
- * Avslag: manuell behandling rett til vedtak, uten trygdeavgiftssteg.
+ * Nei: innvilgelse gir automatisk vedtak som før, uten trygdeavgift. Delvis innvilgelse behandles manuelt
+ *     og går rett til vedtak, uten trygdeavgiftssteg og uten fakturaserie.
+ * Avslag (Ja eller Nei): manuell behandling rett til vedtak, uten trygdeavgiftssteg og uten fakturaserie.
  * Annullering i en ny vurdering krediterer fakturaserien.
  *
  * Perioden er hele NESTE år: da blir det én faktura per kvartal uansett kjøredato.
@@ -250,6 +251,13 @@ async function behandleSvarMedTrygdeavgift(page: Page, anmodning: SendtAnmodning
     .toHaveCount(1);
 }
 
+/** Vedtakssteget nås uten trygdeavgiftssteg, og menyen har ikke fakturainformasjon. */
+async function verifiserUtenTrygdeavgift(page: Page): Promise<void> {
+  await expect(page.locator('.stegIkon', { hasText: 'Trygdeavgift' }), 'Ingen trygdeavgiftssteg').toHaveCount(0);
+  await expect(page.locator('.menypanel').getByText('Fakturainformasjon', { exact: true }), 'Ingen fakturainformasjon')
+    .toHaveCount(0);
+}
+
 async function fattVedtak(page: Page, behandling: EuEosBehandlingPage, grunnForNyttVedtak?: string): Promise<void> {
   await page.locator('.stegFane--aktiv').getByRole('textbox', { name: 'Fritekstfelt til begrunnelse' }).fill(FRITEKST);
   if (grunnForNyttVedtak) {
@@ -364,24 +372,63 @@ test.describe('EU/EØS anmodning om unntak art. 16.1 - forskuddsfakturering av t
     });
   });
 
-  test('Ja og avslag: skal gå rett til vedtak uten trygdeavgift', async ({ page, request }) => {
+  for (const skalBetalesTilNav of [true, false]) {
+    test(`${skalBetalesTilNav ? 'Ja' : 'Nei'} og avslag: skal gå rett til vedtak uten trygdeavgift`, async ({
+      page,
+      request,
+    }) => {
+      test.setTimeout(240000);
+      const anmodning = await opprettSakOgSendAnmodning(page, request, { skalBetalesTilNav });
+      await mottaSvar(request, anmodning, 'AVSLAG', 'SVAR_ANMODNING_MOTTATT');
+
+      const { behandling } = anmodning;
+      await åpneBehandling(page, anmodning);
+      await gåTilSvaret(page, anmodning);
+      await anmodning.unntak.verifiserValgtSvar('Avslag');
+      await behandling.klikkBekreftOgFortsett();
+
+      await behandling.waitForStepHeading(STEG.AVSLAG);
+      await verifiserUtenTrygdeavgift(page);
+      await fattVedtak(page, behandling);
+
+      expect(await getFakturaserieReferanse(anmodning.behandlingId), 'Ingen fakturaserie ved avslag').toBeFalsy();
+    });
+  }
+
+  test('Nei og delvis innvilgelse: skal gå rett til vedtak uten trygdeavgift og fakturaserie', async ({
+    page,
+    request,
+  }) => {
     test.setTimeout(240000);
-    const anmodning = await opprettSakOgSendAnmodning(page, request, { skalBetalesTilNav: true });
-    await mottaSvar(request, anmodning, 'AVSLAG', 'SVAR_ANMODNING_MOTTATT');
+    const år = TestPeriods.fullNextYearPeriod.start.split('.')[2];
+
+    const anmodning = await opprettSakOgSendAnmodning(page, request, { skalBetalesTilNav: false });
+    await mottaSvar(request, anmodning, 'DELVIS_INNVILGELSE', 'SVAR_ANMODNING_MOTTATT', {
+      fom: `${år}-01-01`,
+      tom: `${år}-06-30`,
+    });
 
     const { behandling } = anmodning;
     await åpneBehandling(page, anmodning);
     await gåTilSvaret(page, anmodning);
-    await anmodning.unntak.verifiserValgtSvar('Avslag');
+    await anmodning.unntak.verifiserValgtSvar('Delvis innvilgelse');
     await behandling.klikkBekreftOgFortsett();
 
-    await behandling.waitForStepHeading(STEG.AVSLAG);
-    await expect(page.locator('.stegIkon', { hasText: 'Trygdeavgift' }), 'Ingen trygdeavgiftssteg ved avslag')
-      .toHaveCount(0);
-    await expect(page.locator('.menypanel').getByText('Fakturainformasjon', { exact: true })).toHaveCount(0);
+    await behandling.waitForStepHeading(STEG.DELVIS_INNVILGELSE);
+    await verifiserUtenTrygdeavgift(page);
     await fattVedtak(page, behandling);
 
-    expect(await getFakturaserieReferanse(anmodning.behandlingId), 'Ingen fakturaserie ved avslag').toBeFalsy();
+    await verifiserBehandlingSluttilstand({
+      behandlingId: anmodning.behandlingId,
+      forventetResultatType: 'FASTSATT_LOVVALGSLAND',
+      forventetIverksettProsess: 'IVERKSETT_VEDTAK_EOS',
+    });
+    await verifiserNorskLovvalgsperiode(anmodning.behandlingId, 'FO_883_2004_ART16_1', {
+      fom: `01.01.${år}`,
+      tom: `30.06.${år}`,
+    });
+    expect(await getFakturaserieReferanse(anmodning.behandlingId), 'Ingen fakturaserie når trygdeavgift er Nei')
+      .toBeFalsy();
   });
 
   test('Nei og innvilgelse: skal fatte vedtak automatisk uten trygdeavgift', async ({ page, request }) => {
