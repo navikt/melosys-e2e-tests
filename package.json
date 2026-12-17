@@ -37,7 +37,7 @@
     "@types/pg": "^8.16.0",
     "playwright-bdd": "^9.2.1",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "unpdf": "^1.8.1"
   },
   "dependencies": {
