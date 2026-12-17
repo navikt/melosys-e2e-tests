@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 import { BasePage } from '../../shared/base.page';
 import { AnmodningUnntakAssertions } from './anmodning-unntak.assertions';
 
@@ -304,6 +304,35 @@ export class AnmodningUnntakPage extends BasePage {
   }): Promise<void> {
     await this.fyllUtBrevSkjema(config);
     await this.klikkSendBrevene();
+  }
+
+  /** Valget «Trygdeavgift» i anmodningssteget. Vises bare med toggle melosys.artikkel_16.forskuddsfakturering. */
+  private readonly trygdeavgiftValg = this.page.getByRole('radiogroup', { name: 'Trygdeavgift' });
+
+  async velgTrygdeavgift(skalBetalesTilNav: boolean): Promise<void> {
+    await this.trygdeavgiftValg.getByRole('radio', { name: skalBetalesTilNav ? 'Ja' : 'Nei', exact: true }).check();
+    console.log(`✅ Valgte trygdeavgift: ${skalBetalesTilNav ? 'Ja' : 'Nei'}`);
+  }
+
+  async verifiserTrygdeavgiftValg(forventet: 'Ja' | 'Nei' | 'skjult'): Promise<void> {
+    if (forventet === 'skjult') {
+      await expect(this.trygdeavgiftValg, 'Valget om trygdeavgift skal ikke vises').toHaveCount(0);
+      return;
+    }
+    await expect(this.trygdeavgiftValg.getByRole('radio', { name: forventet, exact: true }), `«${forventet}» skal være valgt`)
+      .toBeChecked();
+    const tekst = forventet === 'Ja' ? 'Trygdeavgift skal betales til NAV' : 'Trygdeavgift skal ikke betales til NAV';
+    await expect(this.page.getByText(tekst, { exact: true }), 'Infoteksten skal følge valget').toBeVisible();
+  }
+
+  /** Svaret i steget «Svar på anmodning» */
+  async verifiserValgtSvar(svar: 'Innvilgelse' | 'Delvis innvilgelse' | 'Avslag'): Promise<void> {
+    await expect(this.page.getByRole('radio', { name: svar, exact: true }), `«${svar}» skal være valgt`).toBeChecked();
+  }
+
+  async velgSvar(svar: 'Innvilgelse' | 'Delvis innvilgelse' | 'Avslag'): Promise<void> {
+    await this.page.getByRole('radio', { name: svar, exact: true }).check();
+    console.log(`✅ Valgte svar: ${svar}`);
   }
 
   /**

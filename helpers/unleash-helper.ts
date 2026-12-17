@@ -424,6 +424,9 @@ export class UnleashHelper {
       // Trygdeavgiftssteg for EU/EØS beslutning om norsk lovvalg (Norge utpekt i A003).
       // Av som standard slik at eldre utpekingstester går gammel flyt; testene for ny flyt slår den på selv.
       { name: 'melosys.norge_utpekt.forskuddsfakturering', enabled: false },
+      // Valg om trygdeavgift ved anmodning om unntak, artikkel 16.1 (MELOSYS-8438).
+      // Av som standard slik at eldre anmodningstester går gammel flyt; testene for ny flyt slår den på selv.
+      { name: 'melosys.artikkel_16.forskuddsfakturering', enabled: false },
       // faktureringskomponenten setter datoBestilt til i dag, så cronjobben (hvert minutt) sender
       // fakturaene til OEBS med en gang. Ukjent toggle er på lokalt; står her for å gjøre det eksplisitt.
       { name: 'melosys.faktureringskomponent.send_faktura_instant', enabled: true },
