@@ -10,7 +10,8 @@ import { withDatabase } from '../../helpers/db-helper';
 export async function verifiserNorskLovvalgsperiode(
   behandlingId: string,
   bestemmelse: string,
-  periode?: { fom: string; tom: string }
+  periode?: { fom: string; tom: string },
+  trygdedekning: string = 'FULL_DEKNING_EOSFO'
 ): Promise<void> {
   await withDatabase(async (db) => {
     const perioder = await db.query<{
@@ -34,11 +35,11 @@ export async function verifiserNorskLovvalgsperiode(
       LOVVALG_BESTEMMELSE: bestemmelse,
       INNVILGELSE_RESULTAT: 'INNVILGET',
       MEDLEMSKAPSTYPE: 'PLIKTIG',
-      TRYGDE_DEKNING: 'FULL_DEKNING_EOSFO',
+      TRYGDE_DEKNING: trygdedekning,
     });
     if (periode) {
       expect({ fom: FOM, tom: TOM }, 'Lovvalgsperioden').toEqual(periode);
     }
-    console.log(`✅ Lovvalgsperiode ${bestemmelse} ${FOM}–${TOM}, NO, PLIKTIG, FULL_DEKNING_EOSFO`);
+    console.log(`✅ Lovvalgsperiode ${bestemmelse} ${FOM}–${TOM}, NO, PLIKTIG, ${trygdedekning}`);
   });
 }
